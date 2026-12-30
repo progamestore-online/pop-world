@@ -134,11 +134,6 @@ canvas { display: block; width: 100%; height: 100%; }
 .toasts { position: absolute; z-index: 20; top: calc(var(--top) + 8px); left: 62px; right: 62px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .toast { background: var(--ink); color: var(--white); border-radius: 14px; padding: 10px 16px; font-weight: 700; text-align: center; animation: drop 0.25s ease-out; }
 @keyframes drop { from { transform: translateY(-14px); opacity: 0; } }
-.cover { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--top) + 24px) 24px calc(var(--low) + 22px); }
-.cover > canvas { position: absolute; inset: 0; z-index: -1; }
-.cover h1 { padding-bottom: 0.1em; font-size: clamp(62px, 20vw, 128px); line-height: 0.86; color: var(--ink); text-align: center; letter-spacing: -0.035em; font-weight: 900; }
-.cover p { text-align: center; font-weight: 800; font-size: clamp(16px, 4.4vw, 21px); margin-top: 10px; }
-.cover .foot { padding: 0; width: 100%; max-width: 440px; align-self: center; }
 .cheer { width: 100%; min-height: 104px; border-radius: 26px; background: var(--sun); font: 800 29px/1.1 var(--display); box-shadow: 0 6px 0 var(--ink); transition: background 0.12s; }
 .cheer:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
 .cheer.hit { background: var(--teal); color: var(--white); }
@@ -179,7 +174,6 @@ a { color: var(--good); font-weight: 700; }
   .top { min-height: 48px; padding-top: 2px; padding-bottom: 2px; }
   .tabs button { flex-direction: row; gap: 6px; min-height: 40px; padding: 0; }
   .tabs { padding-top: 3px; }
-  .cover h1 { padding-bottom: 0.1em; font-size: 64px; }
   .scroll { padding-top: 10px !important; gap: 8px; }
   .cheer { min-height: 76px; }
 }

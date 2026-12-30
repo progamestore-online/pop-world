@@ -1,27 +1,25 @@
-import { useEffect, useState } from "react";
-import { poster, POSTER } from "../art/map.ts";
-import { lineup } from "../art/stage.ts";
+import { useEffect } from "react";
 import { hush, stop, useMute, wake } from "../audio/music.ts";
-import { person, talent } from "../game/people.ts";
 import { cash } from "../game/state.ts";
-import { Go, Btn, Icon, Round } from "./bits.tsx";
-import { Canvas } from "./Canvas.tsx";
+import { Icon, Round } from "./bits.tsx";
 import { type Tab, useGame } from "./game.tsx";
 import { ShowPage, Visit, WeekCard } from "./Live.tsx";
 import { PickSong, Practice, ReleasePage, Studio } from "./Make.tsx";
 import { Dress, NamePage, NewAct } from "./Start.tsx";
-import { Acts, Charts, Clips, FIRST, Help, Office, World } from "./Tabs.tsx";
+import { Acts, Charts, Clips, Help, Office, World } from "./Tabs.tsx";
 
 const TABS: [Tab, string][] = [["acts", "Acts"], ["charts", "Charts"], ["clips", "Clips"], ["world", "World"], ["office", "Office"]];
 export function App() {
   const { s, view, go, tab, setTab, toast, week, setWeek } = useGame();
   const { off, toggle } = useMute();
-  const [cover, setCover] = useState(true);
-  useEffect(() => { document.documentElement.dataset.view = cover ? "cover" : view.k; }, [cover, view]);
-  if (cover) {
-    const start = (sound: boolean) => { wake(); if (sound === off) toggle(); setCover(false); if (!s.company) go({ k: "new" }); };
-    return <Cover start={start} back={!!s.company} />;
-  }
+  useEffect(() => { document.documentElement.dataset.view = view.k; }, [view]);
+  // Phones only allow sound after a touch, so the first tap anywhere turns it on
+  useEffect(() => {
+    const kinds = ["pointerup", "click", "keydown"] as const;
+    const first = () => { if (wake()?.state === "running") for (const k of kinds) document.removeEventListener(k, first, true); };
+    for (const k of kinds) document.addEventListener(k, first, true);
+    return () => { for (const k of kinds) document.removeEventListener(k, first, true); };
+  }, []);
   return (
     <div className="app">
       <header className="top">
@@ -44,17 +42,6 @@ export function App() {
       {view.k === "help" && <Help back={() => go({ k: "tabs" })} />}
       {week && <WeekCard key={week.week} w={week} done={() => setWeek(undefined)} />}
       <div className="toasts" role="status" aria-live="polite">{toast.map((t) => <p key={t} className="toast">{t}</p>)}</div>
-    </div>
-  );
-}
-function Cover({ start, back }: { start: (sound: boolean) => void; back: boolean }) {
-  const { s } = useGame();
-  const [cast] = useState(() => { const own = s.acts.flatMap((a) => a.cast.map((m, i) => person(talent(m.id), a.fits[i]))).slice(0, 5); return own.length > 2 ? own : [...own, ...FIRST].slice(0, 5); });
-  return (
-    <div className="cover">
-      <Canvas live label="Singers from all over the world" draw={(x, w, h, dpr, t) => { poster(x, w, h, t, POSTER); const [cw, ch] = [Math.min(w, h * 0.95), h * (w > h ? 0.53 : 0.56)]; x.save(); x.translate((w - cw) / 2, h * 0.27); lineup(x, cast, cw, ch, dpr, t, "smile", 1); x.restore(); }} />
-      <div><h1>Pop World</h1><p>Your singers. Your bands. Your tour.</p></div>
-      <div className="foot"><Go onClick={() => start(true)}>{back ? "Play" : "Start"}</Go><Btn kind="small" onClick={() => start(false)}>{back ? "Play" : "Start"} without sound</Btn></div>
     </div>
   );
 }

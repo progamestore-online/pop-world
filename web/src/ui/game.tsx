@@ -24,7 +24,7 @@ export const useAct = (gid: string): Act | undefined => useGame().s.acts.find((a
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState(load);
-  const [view, setView] = useState<View>({ k: "tabs" });
+  const [view, setView] = useState<View>(() => ({ k: s.company ? "tabs" : "new" }));
   const [tab, setTab] = useState<Tab>("acts");
   const [act, setAct] = useState("");
   const [around, setAround] = useState<Around>(nobody);
