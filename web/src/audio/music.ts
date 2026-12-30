@@ -1,7 +1,7 @@
 // Plays the songs: the producer's beat is made live, and the act's own voices sing over it.
 import { BEATS, type BeatId } from "./beats.ts";
 import { useSound } from "@progamestore/games";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import SONGS_JSON from "./songs.json";
 
 export type Track = { id: string; title: string; bpm: number; key: number; v: number[]; c: number[]; lines: [string, string][]; beats: BeatId[]; mood: "bright" | "sunny" | "bold" | "gentle"; syl: number[][] };
@@ -63,10 +63,30 @@ let now: Player | undefined;
 
 export function mute(on: boolean) { quiet = on; if (ctx) { master.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.02); if (!on) wake(); } }
 /** The platform's sound switch decides whether anything here can be heard. */
+const HUSHED = "pop-world.quiet";
+const wanted = () => { try { return !localStorage.getItem(HUSHED); } catch { return true; } };
 export function useMute() {
   const { muted: off, toggle } = useSound();
   useEffect(() => mute(off), [off]);
-  return { off, toggle };
+  // The platform starts every visit with the sound off, and phones only allow it after a touch.
+  // So the first touch anywhere turns it on, unless this player turned it off the last time.
+  const now = useRef({ off, toggle });
+  now.current = { off, toggle };
+  useEffect(() => {
+    const kinds = ["pointerup", "click", "keydown"] as const;
+    const done = () => { for (const k of kinds) document.removeEventListener(k, first, true); };
+    let asked = false;
+    const first = (e: Event) => {
+      const running = wake()?.state === "running";
+      // The speaker button does this by itself
+      if (!asked) { asked = true; if (now.current.off && wanted() && !(e.target instanceof Element && e.target.closest("[aria-label^='Turn the sound']"))) now.current.toggle(); }
+      if (running) done();
+    };
+    for (const k of kinds) document.addEventListener(k, first, true);
+    return done;
+  }, []);
+  const flip = () => { try { if (off) localStorage.removeItem(HUSHED); else localStorage.setItem(HUSHED, "1"); } catch { /* Then it is only for this visit. */ } toggle(); };
+  return { off, toggle: flip };
 }
 export function wake(): AudioContext | undefined {
   try {

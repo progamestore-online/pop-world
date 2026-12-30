@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { hush, stop, useMute, wake } from "../audio/music.ts";
+import { hush, stop, useMute } from "../audio/music.ts";
 import { cash } from "../game/state.ts";
 import { Icon, Round } from "./bits.tsx";
 import { type Tab, useGame } from "./game.tsx";
@@ -13,13 +13,6 @@ export function App() {
   const { s, view, go, tab, setTab, toast, week, setWeek } = useGame();
   const { off, toggle } = useMute();
   useEffect(() => { document.documentElement.dataset.view = view.k; }, [view]);
-  // Phones only allow sound after a touch, so the first tap anywhere turns it on
-  useEffect(() => {
-    const kinds = ["pointerup", "click", "keydown"] as const;
-    const first = () => { if (wake()?.state === "running") for (const k of kinds) document.removeEventListener(k, first, true); };
-    for (const k of kinds) document.addEventListener(k, first, true);
-    return () => { for (const k of kinds) document.removeEventListener(k, first, true); };
-  }, []);
   return (
     <div className="app">
       <header className="top">
