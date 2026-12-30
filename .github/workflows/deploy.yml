@@ -1,0 +1,43 @@
+# Adapted from https://github.com/progamestore-online/chess/blob/368e8236e0c73a8f6e68f31ad151dfb17f04bc1a/.github/workflows/deploy.yml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-propop-world
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+      - run: printf "%s" "$GITHUB_SHA" > web/dist/pgs-build-id.txt
+      - name: Deploy Worker
+        run: pnpm exec wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c1089bfcc43c1c6c2aa89e584e86f0bc
+      - name: Smoke test
+        run: |
+          timeout 120s bash -c '
+            while true; do
+              code=$(curl -sS --max-time 5 -o /dev/null -w "%{http_code}" https://pop-world.progamestore.online/ || true)
+              build=$(curl -fsS --max-time 5 -H "Cache-Control: no-cache" "https://pop-world.progamestore.online/pgs-build-id.txt?sha=$GITHUB_SHA" || true)
+              if [ "$code" = "200" ] && [ "$build" = "$GITHUB_SHA" ]; then exit 0; fi
+              sleep 5
+            done
+          '
