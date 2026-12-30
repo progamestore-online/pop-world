@@ -1,12 +1,12 @@
 # Pop World
 
-Run a music company. Hold auditions, sign solo singers and bands from all over the world, record songs, release them and climb the world chart.
+Be a singer or a band. Make songs, record them, follow other artists and climb the charts, for the whole world, a region or a country. One profile is one artist, and there is no money in the game.
 
 Play it at [pop-world.progamestore.online](https://pop-world.progamestore.online).
 
-- Every artist, song and company in the game is invented.
+- Every artist and song in the game is invented.
 - Everyone's acts share one world chart. There is no chat, only ready-made comments.
-- Company names are one ordinary word. People's names and swearing are refused, in the game and again on the server.
+- Artist names are picked, never typed, and the server checks them again. Children's names and swearing are refused.
 
 ## Run it
 
@@ -28,4 +28,4 @@ pnpm exec wrangler dev
 
 ## Credits
 
-Songs, words and beats are original and MIT licensed with the code. Singing voices come from Kokoro (Apache 2.0). The people are built from VRoid sample models (CC0). Name safety uses obscenity (MIT) and the LDNOOBW word list (CC BY 4.0). Fonts are Manrope and Fraunces (OFL).
+Songs, words and beats are original and MIT licensed with the code. Singing voices come from Kokoro (Apache 2.0). Instrument sounds come from FluidR3 GM, © 2000-2002, 2008 Frank Wen (MIT). The people are built from VRoid sample models (CC0). Name safety uses obscenity (MIT) and the LDNOOBW word list (CC BY 4.0). Fonts are Manrope and Fraunces (OFL).

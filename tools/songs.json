@@ -1,0 +1,29 @@
+[
+ {
+  "id": "station-dance",
+  "style": "bright modern dance pop, clear young adult female lead vocal, warm backing vocals, punchy drums, synth bass, uplifting, clean mix",
+  "lyrics": "[Verse 1]\nI left my worries at the station\nMy shoes already know the way\nThe morning hums a new vibration\nAnd every window is wide awake\n\n[Chorus]\nTurn it up turn it up\nLet the whole wide world sing along now\nLight it up light it up\nWe are stars and the night is young now\n\n[Verse 2]\nThe barber waves a baker dances\nThe pigeons try to keep the time\nThe whole wide avenue is glancing\nLike every puddle was made to shine\n\n[Bridge]\nSlow it down breathe in the night\nLet it go we are alright\nHear the drums they are so near\nThree two one and here we go\n\n[Chorus]\nTurn it up turn it up\nLet the whole wide world sing along now\nLight it up light it up\nWe are stars and the night is young now",
+  "bpm": 122,
+  "key": "E major",
+  "seconds": 95,
+  "seed": 4100
+ },
+ {
+  "id": "kitchen-latin",
+  "style": "sunny Latin pop, vocal group of three adult singers in harmony, nylon guitar, congas, warm bass, joyful, clean mix",
+  "lyrics": "[Verse 1]\nPhone on the table I don't need it\nGot a whole evening here in my hands\nSomebody hums and we repeat it\nNobody here is making big plans\n\n[Chorus]\nTurn it up turn it up\nLet the whole wide world sing along now\nLight it up light it up\nWe are stars and the night is young now\n\n[Verse 2]\nKitchen chairs turning into drum kits\nWooden spoons keep us all in good time\nGrandpa comes in with all the best tricks\nLaughing so hard we forget the rhyme\n\n[Bridge]\nSlow it down breathe in the night\nLet it go we are alright\nHear the drums they are so near\nThree two one and here we go\n\n[Chorus]\nTurn it up turn it up\nLet the whole wide world sing along now\nLight it up light it up\nWe are stars and the night is young now",
+  "bpm": 102,
+  "key": "C major",
+  "seconds": 105,
+  "seed": 4200
+ },
+ {
+  "id": "letter-ballad",
+  "style": "tender pop ballad, soft adult male lead vocal, close and warm, piano, light strings, slow, clean mix",
+  "lyrics": "[Verse 1]\nI kept your letter in a book\nThe one you folded like a bird\nAnd every time I take a look\nI hear you singing every word\n\n[Chorus]\nStay a little while with me\nLet the whole night be slow\nEvery star is here to see\nThere is nowhere to go\n\n[Verse 2]\nThe kettle clicks the rain comes in\nThe street lamps flicker one by one\nI know the place where we begin\nIs every place we have begun\n\n[Bridge]\nIf the road turns to snow\nI will walk next to you\nIf the lights all burn low\nI will shine too\n\n[Chorus]\nStay a little while with me\nLet the whole night be slow\nEvery star is here to see\nThere is nowhere to go",
+  "bpm": 76,
+  "key": "C# major",
+  "seconds": 140,
+  "seed": 4300
+ }
+]

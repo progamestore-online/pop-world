@@ -6,6 +6,8 @@ import { alpha, type C2, dark, light, lin, puff } from "./kit.ts";
 import { type Mood, type Pose, REST } from "./look.ts";
 import type { Figure, Person } from "./people.ts";
 import { blend, count, idle, MOVES, posed, singing, slots, steps, travel } from "./pose.ts";
+import { puppet, swayed } from "./puppet.ts";
+import type { Point } from "../game/take.ts";
 import { darkScene, floorOf, scene, type Scene } from "./scenes.ts";
 
 export type Role = "dance" | "mic" | "guitar" | "bass" | "keys" | "drums";
@@ -15,6 +17,10 @@ export type Show = {
   sings: number[]; heat: number; stick?: Stick;
   /** Room to leave above everyone, as a part of the height. */
   head?: number;
+  /** A line-up for each eight beats, when somebody made up a dance for them. */
+  forms?: number[];
+  /** The first one in the cast follows a finger. */
+  finger?: Point;
 };
 /** Points to a metre: a person is about 660 points tall. */
 export const METRE = 400;
@@ -65,15 +71,18 @@ export function label(x: C2, text: string, cx: number, cy: number, w: number, si
   x.font = `900 ${size * k}px Fraunces, Georgia, serif`;
   x.fillText(text, cx, cy);
 }
+/** How far back each of a band's front line stands, for every line-up. */
+const LINES = [[0, 0, 0, 0], [0, 90, 90, 150], [40, 0, 110, 40], [120, 0, 0, 120], [0, 110, 0, 110], [110, 30, 0, 80]];
 /** Where each one stands: x across, z back. */
-function spots(roles: Role[], beat: number): [number, number][] {
+function spots(roles: Role[], beat: number, made?: number[]): [number, number][] {
   const n = roles.length;
   if (!roles.some((r) => r === "drums" || r === "keys" || r === "bass" || r === "guitar") || n === 1) {
     if (n === 1) return [[0, 0]];
-    const forms = [1, 0, 2, 5, 1, 4];
-    const k = Math.floor(Math.max(0, beat) / 16);
-    const f = Math.max(0, beat) - k * 16;
-    const turn = (v: number) => { const p = slots(forms[v % forms.length]!, n); return p.map((_, i) => p[(i + v) % n]!); };
+    const forms = made ?? [1, 0, 2, 5, 1, 4];
+    const long = made ? 8 : 16;
+    const k = Math.floor(Math.max(0, beat) / long);
+    const f = Math.max(0, beat) - k * long;
+    const turn = (v: number) => { const p = slots(forms[v % forms.length]!, n); const go = made ? Math.floor(v / 2) : v; return p.map((_, i) => p[(i + go) % n]!); };
     const [a, b] = [turn(Math.max(0, k - 1)), turn(k)];
     const u = k === 0 ? 1 : Math.min(1, f / 3);
     const e = u * u * (3 - 2 * u);
@@ -84,6 +93,13 @@ function spots(roles: Role[], beat: number): [number, number][] {
   front.sort((a, b) => Number(b[0] === "mic") - Number(a[0] === "mic"));
   const wide = front.length > 3 ? 190 : 255;
   front.forEach(([, i], k) => { const p = front.length % 2 ? (k % 2 ? -1 : 1) * Math.ceil(k / 2) : (k % 2 ? 1 : -1) * (Math.floor(k / 2) + 0.5); out[i] = [p * wide, k ? 36 : 0]; });
+  // With a made-up dance, the front line of a band steps forward and back together
+  if (made && front.length > 1) {
+    const k = Math.floor(Math.max(0, beat) / 8);
+    const u = k === 0 ? 1 : Math.min(1, (Math.max(0, beat) - k * 8) / 3);
+    const line = (v: number, j: number) => LINES[made[v % made.length]! % LINES.length]![j % 4]!;
+    front.forEach(([, i], j) => { const [z0, z1] = [line(Math.max(0, k - 1), j), line(k, j)]; out[i]![1] = z0 + (z1 - z0) * u * u * (3 - 2 * u); });
+  }
   const [d, y] = [roles.indexOf("drums"), roles.indexOf("keys")];
   if (d >= 0) out[d] = [y >= 0 || front.length % 2 ? 130 : 0, 430];
   if (y >= 0) out[y] = [d >= 0 ? -330 : front.length % 2 ? 180 : 0, d >= 0 ? 330 : 360];
@@ -101,9 +117,12 @@ export function perform(x: C2, o: Show, w: number, h: number, dpr: number, t: nu
     x.fillStyle = o.where === "tv" ? "#2a2145" : "#ffffff";
     if (o.where === "arena") { x.globalAlpha = 0.75 + 0.25 * Math.max(0, 1 - (b % 1) * 2); label(x, o.name, w / 2, h * 0.04 + f * 0.13, Math.min(w * 0.7, f * 1.6), f * 0.15); x.globalAlpha = 1; } else label(x, o.name, w / 2, f * 0.1 + h * 0.012, w * 0.7, f * 0.1);
   }
-  const at = spots(o.roles, b);
+  const at = spots(o.roles, b, o.forms);
+  const f = o.finger;
+  // The one who follows the finger also walks a little that way
+  if (f && o.roles[0] !== "drums" && o.roles[0] !== "keys") at[0] = [at[0]![0] + f.x * f.on * 70, at[0]![1]];
   const deep = Math.max(...at.map((p) => p[1]));
-  const half = Math.max(...at.map((p) => Math.abs(p[0]))) + (o.roles.length === 1 ? 210 : 175);
+  const half = Math.max(...spots(o.roles, b, o.forms).map((p) => Math.abs(p[0]))) + (o.roles.length === 1 ? 210 : 175);
   const packed = o.fans > 0;
   let base = h * (packed ? 0.88 : 0.94);
   const s = Math.min(w / (half * 2), (base - h * (0.1 + (o.head ?? 0) * 0.8)) / (745 + deep * 0.3));
@@ -132,12 +151,18 @@ export function perform(x: C2, o: Show, w: number, h: number, dpr: number, t: nu
     const [d, role] = [o.cast[i]!, o.roles[i]!];
     const sing = o.sings.includes(i);
     let pose: Pose;
-    if (role !== "dance") pose = playing(role, d.id, b, t);
-    else {
-      pose = steps((n) => count(MOVES[o.moves[Math.floor(Math.max(0, n) / 8) % o.moves.length]!]!, Math.max(0, n) % 8, Math.floor(Math.max(0, n) / 8) % 2 > 0), b);
+    const dancing = () => steps((n) => count(MOVES[o.moves[Math.floor(Math.max(0, n) / 8) % o.moves.length]!]!, Math.max(0, n) % 8, Math.floor(Math.max(0, n) / 8) % 2 > 0), b);
+    if (role !== "dance") {
+      pose = playing(role, d.id, b, t);
+      // A band's steps: the hands keep playing, and the body and feet dance
+      if (o.forms && role === "mic") pose = blend(pose, dancing(), 0.6);
+      else if (o.forms && role !== "drums" && role !== "keys") { const q = dancing(); pose = { ...blend(pose, { ...pose, x: q.x, y: q.y, lean: q.lean, hip: q.hip, twist: q.twist, lx: q.lx, ly: q.ly, lz: q.lz, rx: q.rx, ry: q.ry, rz: q.rz }, 0.75) }; }
+    } else {
+      pose = dancing();
       if (sing && o.cast.length > 1) pose = blend(pose, singing(d.id, b, 0.9, t), 0.45);
-      if (o.cast.length > 1) { const f = b % 16; if (b > 16 && f < 3) { const p = spots(o.roles, b + 0.12)[i]!; const q = at[i]!; pose = travel(pose, (p[0] - q[0]) * 14, (p[1] - q[1]) * 14, t, d.id); } }
+      if (o.cast.length > 1) { const long = o.forms ? 8 : 16; if (b > long && b % long < 3) { const p = spots(o.roles, b + 0.12, o.forms)[i]!; const q = at[i]!; pose = travel(pose, (p[0] - q[0]) * 14, (p[1] - q[1]) * 14, t, d.id); } }
     }
+    if (f && i === 0 && f.on > 0.01) pose = role === "dance" || role === "mic" ? travel(blend(pose, puppet(f, b), Math.min(1, f.on)), f.vx * 60 * f.on, 0, t, d.id) : swayed(pose, f);
     void z;
     return { d, x: px, y: py, s: METRE * k, pose, sure: b > 0.5, mood: sing ? (beat % 1 < 0.7 ? "sing" : "smile") : blinks(t, i) ? "blink" : beat % 16 > 14 ? "joy" : "smile", prop: role === "guitar" || role === "bass" ? role : undefined, propC: woodOf(role) };
   };

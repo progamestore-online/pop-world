@@ -5,7 +5,6 @@ const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
 let hiss: AudioBuffer | undefined;
 const plucks = new Map<string, AudioBuffer>();
-let crunch: Float32Array<ArrayBuffer> | undefined;
 export const forget = () => { hiss = undefined; plucks.clear(); };
 
 function env(c: BaseAudioContext, t: number, peak: number, a: number, d: number, out: Out) {
@@ -89,18 +88,6 @@ function keys(c: BaseAudioContext, t: number, m: number, len: number, g: number,
   osc(c, "sine", f * 3.006, t, len * 0.35, env(c, t, g * 0.16, 0.002, len * 0.35, o));
   noise(c, t, 0.012, "bandpass", 2400, g * 0.16, o);
 }
-function power(c: BaseAudioContext, t: number, root: number, len: number, g: number, o: Out) {
-  if (!crunch) { crunch = new Float32Array(512); for (let i = 0; i < 512; i++) crunch[i] = Math.tanh(((i / 255.5) - 1) * 5); }
-  const w = c.createWaveShaper();
-  w.curve = crunch;
-  const f = c.createBiquadFilter();
-  f.type = "lowpass";
-  f.frequency.value = 2600;
-  const v = c.createGain();
-  v.gain.value = g;
-  w.connect(f).connect(v).connect(o);
-  for (const m of [root, root + 7, root + 12]) osc(c, "sawtooth", hz(m + 0.03), t, len, env(c, t, 0.26, 0.004, len, w));
-}
 const bass = (c: BaseAudioContext, t: number, m: number, len: number, g: number, o: Out, type: OscillatorType = "triangle") => { osc(c, type, hz(m), t, len, env(c, t, g, 0.006, len, o)); osc(c, "sine", hz(m), t, len, env(c, t, g * 0.7, 0.006, len, o)); };
 
 /** One sixteenth of a bar. `ch` is the chord as notes, `st` runs 0 to 15, `big` is the chorus, `quiet` the start and the end. */
@@ -146,15 +133,16 @@ export const BEATS: Record<BeatId, { name: string; by: string; line: string; pla
     if (st === 0) pad(c, t, ch, spb * 3.8, k.big ? 0.02 : 0.012, o, 1500, "triangle");
     if (k.big && in_("....x.......x...", st)) pad(c, t, ch.map((m) => m + 12), step * 2, 0.03, o, 2800, "sawtooth", 0.01);
   } },
-  rock: { name: "Garage Door", by: "Annika Loud", line: "Real drums and noisy guitars", play(c, k, o) {
-    const { t, st, ch, step } = k;
-    if (!k.quiet && in_(k.big ? "x.x...x.x.x....." : "x.....x.x.......", st)) kick(c, t, 0.9, o);
-    if (!k.quiet && st % 8 === 4) snare(c, t, 0.8, o);
-    if (k.big ? st % 4 === 0 : st % 2 === 0) hat(c, t, k.big ? 0.17 : 0.09, o, k.big ? 1 : 0);
-    if (k.big && k.bar % 4 === 0 && st === 0) noise(c, t, 1.4, "highpass", 5000, 0.2, o);
-    if (st % 2 === 0 && !k.quiet) bass(c, t, ch[0] - 24, step * 1.8, 0.3, o, "sawtooth");
-    if (k.big ? in_("x..x..x.x..x..x.", st) : st % 2 === 0) power(c, t, ch[0] - 12, k.big ? step * 2.8 : step * 1.1, k.big ? 0.11 : 0.05, o);
-    if (k.quiet && st % 4 === 0) for (const m of ch) pluck(c, t, m, 0.12, o, 0.8, 1);
+  rock: { name: "Garage Door", by: "Annika Loud", line: "Real drums and bright, clean guitars", play(c, k, o) {
+    const { t, st, ch, step, spb } = k;
+    if (!k.quiet && in_(k.big ? "x.....x.x......." : "x.........x.....", st)) kick(c, t, 0.85, o);
+    if (!k.quiet && st % 8 === 4) { snare(c, t, 0.5, o); if (k.big) clap(c, t, 0.25, o); }
+    if (st % 2 === 0) hat(c, t, st % 4 ? 0.06 : 0.1, o, k.big && st === 14 ? 1 : 0);
+    if (!k.quiet && in_(k.big ? "x.x.x.x.x.x.x.x." : "x.....x.x.......", st)) bass(c, t, ch[0] - 24, step * 1.8, 0.36, o);
+    // One guitar strums, the other picks a little tune on top
+    if (in_(k.big ? "x..xx.x.x..xx.x." : "x.....x.........", st)) ch.forEach((m, i) => pluck(c, t + i * 0.007, m + (i ? 0 : 12), k.big ? 0.1 : 0.12, o, 0.7, 1, k.big ? step * 2.4 : 0));
+    if (!k.quiet && in_("..x.x.x...x.x.x.", st)) pluck(c, t, up(ch)[[1, 2, 3, 1, 2, 0][[2, 4, 6, 10, 12, 14].indexOf(st)]!]! + (k.big ? 12 : 0), 0.085, o, 0.9, 0.8);
+    if (st === 0) pad(c, t, ch, spb * 3.8, k.big ? 0.016 : 0.009, o, 1300);
     fill(c, k, o);
   } },
   disco: { name: "Gold Shoes", by: "Marguerite", line: "Funky guitar, strings and a walking bass", play(c, k, o) {

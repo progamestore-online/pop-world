@@ -1,6 +1,8 @@
 """The songs of Pop World, all written for this game. Checks them and writes src/audio/songs.json and the singing jobs.
 Notes are steps above the key note / length in quarters of a beat; r is a rest. A line is 8 beats (32)."""
 import json, os, re, sys
+OWN_WORDS = {'vamos': 'bɑmos', 'every': 'ɛvɹi', 'skies': 'skIz', 'wants': 'wɑnts', 'markets': 'mɑɹkəts', 'borrowed': 'bɑɹOd', 'headlights': 'hɛdlIts', 'uncles': 'ʌŋkəlz', 'babies': 'bAbiz', 'worries': 'wɜɹiz', 'pigeons': 'pɪʤənz',
+    'baskets': 'bæskəts', 'biscuits': 'bɪskəts', 'blankets': 'blæŋkəts', 'carries': 'kɛɹiz', 'chickens': 'ʧɪkənz', "father's": 'fɑðəɹz', 'footsteps': 'fʊtstɛps', 'gets': 'ɡɛts', "grandmother's": 'ɡɹændmʌðəɹz', 'hurries': 'hɜɹiz', 'makes': 'mAks', 'marshmallows': 'mɑɹʃmɛlOz', 'mountains': 'mWntᵊnz', 'opens': 'Opᵊnz', 'oranges': 'ɔɹᵊnʤəz', 'pancakes': 'pænkAks', 'parrots': 'pɛɹəts', 'raindrops': 'ɹAndɹɑps', 'robots': 'ɹObɑts', 'seagulls': 'siɡʌlz', 'sequins': 'sikwənz', 'trumpets': 'tɹʌmpəts', 'wanders': 'wɑndəɹz', 'wildflowers': 'wIldflWəɹz', 'carrying': 'kæɹiɪŋ', 'ferris': 'fɛɹɪs', 'promised': 'pɹɑməst', 'sunburnt': 'sʌnbɜɹnt'}
 L = lambda s: [tuple(x.strip() for x in l.split('|')) for l in s.strip().splitlines()]
 def song(id, title, bpm, key, v, c, a, b, ch, beats, mood):
     return dict(id=id, title=title, bpm=bpm, key=key, v=v, c=c, lines=[list(x) for x in L(a) + L(b) + L(ch)], beats=beats, mood=mood)
@@ -76,7 +78,7 @@ if __name__ == '__main__':
     lex = {}
     for l in open(home + '/lexicon-us-en.txt', encoding='utf8'):
         p = l.split(); lex.setdefault(p[0], p[1:])
-    lex.update({k: list(v) for k, v in {'vamos': 'bɑmos', 'every': 'ɛvɹi', 'skies': 'skIz', 'wants': 'wɑnts', 'markets': 'mɑɹkəts', 'borrowed': 'bɑɹOd', 'headlights': 'hɛdlIts', 'uncles': 'ʌŋkəlz', 'babies': 'bAbiz'}.items()})
+    lex.update({k: list(v) for k, v in OWN_WORDS.items()})
     V = set('AIOQWYaeiouɑɐɒæəɚɛɜɪʊʌɔᵊᵻ')
     bad = 0
     for s in SONGS:

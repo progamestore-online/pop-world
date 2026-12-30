@@ -1,3 +1,4 @@
+import { dice } from "./people.ts";
 // Names a player types are checked here, in the app and again on the server.
 import { collapseDuplicatesTransformer, englishDataset, englishRecommendedTransformers, RegExpMatcher } from "obscenity";
 import cs from "naughty-words/cs.json" with { type: "json" };
@@ -63,16 +64,18 @@ export function actName(input: string, most = 20): Named {
   if (CONTACT.test(plain(name)) || rude(name)) return bad(REFUSED);
   return { ok: true, name };
 }
-/** The company is one ordinary word from this list, so nobody can type a person's name. */
-const WORDS = new Set(`acorn album almond alpaca anchor antelope apple apricot arrow asteroid avocado badger bagel balloon bamboo banana banjo barn basket bat beach beacon beagle bean bear beaver bee beetle bell bicycle bison biscuit blanket blossom blue blueberry boat bonfire book boot bottle bowl box branch bread breeze brick bridge broccoli broom bubble bucket budgie buffalo burger butter butterfly button cabin cactus cake camel camera campfire canal candle candy canoe canyon caramel cardinal carpet carrot castle cat caterpillar cave cello chalk cheese cheetah chess chestnut chicken chilli chimney chipmunk chocolate cinnamon circle circus city clarinet clock cloud coast coat cobra cocoa coconut comet compass cookie copper corn cottage cotton cow cowboy coyote crab cranberry crane crater crayon cream creek cricket crocodile crow crown crumpet cube cucumber cup cupcake curry cushion cymbal dance dandelion deer desert dingo dinosaur dolphin donkey donut door dragon dragonfly dream drum duck dumpling dune eagle earth echo eclipse elephant elk emu engine falcon feather ferret ferry festival field fig finch fire firefly fireworks fish flame flamingo flower flute foam forest fossil fountain fox frog frost fudge galaxy garden garlic gecko geyser gibbon giraffe glacier globe glove goat gold goldfish goose gorilla grape grapefruit grass gravity green guitar gull hammer hammock hamster harbour harbor hare harp hat hawk hazelnut hedgehog helicopter helmet heron hill hippo honey honeybee honeycomb horizon horse hummingbird iceberg igloo iguana ink island jackal jaguar jam jelly jellyfish jigsaw jungle kangaroo kayak kettle key keyboard kingfisher kite kitten kiwi koala ladder ladybird ladybug lagoon lake lamp lantern lava leaf lemon lemonade lemur leopard letter library lighthouse lightning lime lion lizard llama lobster locket lollipop lotus lynx macaroni magnet magpie mammoth mandolin mango map maple marble market marshmallow maze meadow meerkat melon meteor midnight milk mint mirror mitten mole monkey moon moose morning mosaic moss moth mountain mouse muffin mushroom music nebula nectarine needle nest night noodle north notebook oak oasis oboe ocean octopus omelette onion orange orbit orca orchard ostrich otter owl oyster paddle paint palm pancake panda panther papaya paper parachute parade parrot parsnip pasta peach peacock peanut pear pebble pelican pencil penguin pepper petal pheasant piano pickle picnic pie pig pigeon pillow pine pineapple pistachio pizza planet plum pocket polar pomegranate pond pony popcorn porcupine potato prism puddle puffin puma pumpkin puppy purple puzzle pyramid quartz quilt rabbit raccoon radio radish raft railway rain rainbow raisin raspberry red reef reindeer rhino rhythm ribbon rice road robot rocket rooster roundabout rowboat sail sailboat salad salmon sand sandal sandcastle sandwich satellite saturn savanna saxophone scarf school scooter sea seagull seahorse seal seashell seaweed seed shark sheep shell shoe shore silver sky skateboard sketch sleigh sloth snail snow snowball snowflake snowman soap sock sofa song sound soup south spaghetti sparrow spark spinach spoon spring sprout square squid squirrel stadium stamp star starfish station stone stork storm strawberry stream street studio submarine sugar summit sun sundae sunflower sunrise sunset sunshine surf surfboard swallow swan sweater swift syrup tambourine tangerine tapir tea teacup teapot telescope tent theatre thunder ticket tiger toast toffee tomato tornado tortoise toucan towel tower toy tractor train trampoline treasure tree triangle trombone trophy trumpet tulip tunnel turnip turquoise turtle ukulele umbrella unicorn valley vanilla velvet violin volcano waffle wagon walnut walrus water waterfall watermelon wave west whale wheat wheel whisker whistle wildflower wind window windmill wolf wombat wood woodpecker xylophone yacht yak yellow yoghurt yogurt zebra zeppelin zigzag zucchini`.split(/\s+/));
-export const COMPANY_IDEAS = ["Mango", "Comet", "Lantern", "Ocean", "Toucan", "Cactus", "Biscuit", "Thunder"];
-export const ENDING = "Records";
-export function companyWord(input: string): Named {
-  const w = input.normalize("NFKC").trim();
-  if (!w) return bad("Type one word, like Mango or Comet.");
-  if (/\s/.test(w)) return bad("Just one word, like Mango or Comet.");
-  if (!/^[a-z]{2,14}$/i.test(w) || !WORDS.has(w.toLowerCase())) return bad("Try another word, like Mango or Comet.");
-  return { ok: true, name: w[0]!.toUpperCase() + w.slice(1).toLowerCase() };
+const WORDS_A = ["Sunny", "Blue", "Pocket", "Golden", "Paper", "Mango", "Midnight", "Velvet", "Silver", "Lemon", "Cosmic", "Electric", "Honey", "Neon", "Crystal", "Lucky", "Coral", "Rainbow", "Starlit", "Marble", "Cherry", "Amber", "Echo", "Winter", "Summer", "Ocean", "Tiny", "Wild", "Bright", "Copper"];
+const WORDS_SOLO = ["Parade", "Umbrella", "Thunder", "Bicycle", "Comet", "Sky", "Garden", "Raindrop", "Lantern", "Harbour", "Melody", "Compass", "Sparrow", "Horizon", "Meadow", "Rocket", "Feather", "Canyon", "Lighthouse", "Firefly", "Riverbend", "Snowfall", "Kite", "Marigold", "Postcard", "Skylark"];
+const WORDS_BAND = ["Streets", "Buses", "Ferries", "Rockets", "Oceans", "Parade", "Lanterns", "Kites", "Tigers", "Satellites", "Bicycles", "Umbrellas", "Weather", "Avenue", "Orchestra", "Postcards", "Foxes", "Neighbours", "Trains", "Fireflies", "Penguins", "Daydreams", "Arcade", "Comets", "Pineapples", "Club"];
+/** Names to pick from, a new handful for every roll. Nobody types a name. */
+export function nameIdeas(roll: number, band: boolean, first = ""): string[] {
+  const r = dice(roll * 7717 + (band ? 5 : 11));
+  const from = <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)]!;
+  const out: string[] = [];
+  for (let i = 0; out.length < 6 && i < 60; i++) {
+    const kind = out.length % 3;
+    const n = band ? (kind === 1 ? `The ${from(WORDS_A)} ${from(WORDS_BAND)}` : `${from(WORDS_A)} ${from(WORDS_BAND)}`) : kind === 0 && first ? `${first} ${from(WORDS_SOLO)}` : `${from(WORDS_A)} ${from(WORDS_SOLO)}`;
+    if (actName(n).ok && !out.includes(n)) out.push(n);
+  }
+  return out;
 }
-export const SOLO_IDEAS = ["Sunny Parade", "Blue Umbrella", "Pocket Thunder", "Golden Bicycle", "Paper Comet", "Mango Sky", "Midnight Garden", "Velvet Raindrop"];
-export const BAND_IDEAS = ["Lantern Street", "Kite Weather", "Harbour Buses", "The Night Ferries", "Salt and Pepper Club", "Tin Rockets", "Umbrella Parade", "Seven Oceans"];

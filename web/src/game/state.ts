@@ -5,7 +5,8 @@ import type { Fit } from "../art/look.ts";
 import type { Scene, } from "../art/scenes.ts";
 import type { Role } from "../art/stage.ts";
 import { COUNTRIES, type Mood, REGIONS } from "./atlas.ts";
-import { npcSongs } from "./others.ts";
+import { CHOREOGRAPHERS } from "./dance.ts";
+import { npcSongs, today } from "./others.ts";
 import { dice, type Talent, talent } from "./people.ts";
 
 export type Style = "star" | "guitar" | "piano" | "group" | "band";
@@ -17,30 +18,36 @@ export const STYLES: Record<Style, { name: string; line: string; solo: boolean }
   band: { name: "Live band", line: "2 to 5 people with guitars, keys and drums.", solo: false },
 };
 export type Member = { id: number; name: string };
-export type Song = { id: string; beat: BeatId; q: number; week: number; now: number; total: number; peak: number; place: number; who: number[][]; mix: boolean; video: number };
-export type Post = { n: number; k: PostKind; s: string; r: number; w: number };
-export type PostKind = "video" | "show" | "practice" | "studio" | "hello" | "award";
-export type Draft = { id: string; beat: BeatId; who: number[][]; mix: boolean; q?: number };
+/** What the group dances to a song: whose steps, and a move and a line-up for each quarter of it. */
+export type Dance = { by: number; m: number[]; f: number[] };
+export type Song = { id: string; beat: BeatId; q: number; week: number; now: number; total: number; peak: number; place: number; who: number[][]; mix: boolean; video: number; dance?: Dance; take?: string; voice?: string };
+/** `o` is the artist whose song a cover is of. `take` is how a finger moved the singer, `voice` how it bent the notes. */
+export type Post = { n: number; k: PostKind; s: string; r: number; w: number; /** The day it was posted. */ t?: number; o?: string; b?: BeatId; take?: string; voice?: string };
+export type PostKind = "video" | "show" | "practice" | "studio" | "hello" | "award" | "cover" | "fans" | "clip";
+export type Draft = { id: string; beat: BeatId; who: number[][]; mix: boolean; q?: number; dance?: Dance; take?: string; voice?: string };
 export type Act = {
   gid: string; name: string; style: Style; cast: Member[]; roles: Role[]; fits: Fit[]; pal: number; fans: number[]; songs: Song[]; posts: Post[]; draft?: Draft;
   /** From 0 to 3, better with each good practice. */
   ready: number; out: number; show: number; drill: number; seq: number; dressed: boolean; named: boolean;
+  /** The week of the last posts, and how many there were. */
+  wall?: { w: number; n: number };
 };
-export type Save = { v: 1; key: string; company: string; week: number; money: number; acts: Act[]; goals: string[]; awards: { w: number; gid: string; name: string; prize: string }[]; seen: string[]; liked: string[]; said: Record<string, number>; hidden: string[]; roll: number; made: number };
-
-export const fresh = (key: string): Save => ({ v: 1, key, company: "", week: 1, money: 3000, acts: [], goals: [], awards: [], seen: [], liked: [], said: {}, hidden: [], roll: Math.floor(Math.random() * 1e9), made: 0 });
-export const MOST_ACTS = 6;
+/** One profile is one artist: a singer, a group or a band. */
+export type Save = { week: number; act: Act; goals: string[]; awards: { w: number; gid: string; name: string; prize: string }[]; seen: string[]; follows: string[]; likes: string[]; said: Record<string, number[]>; hidden: string[]; roll: number };
+export const MOST_ARTISTS = 6;
+/** The start of a profile. */
+export const begin = (act: Act, roll = Math.floor(Math.random() * 1e9)): Save => ({ week: 1, act, goals: [], awards: [], seen: [], follows: [], likes: [], said: {}, hidden: [], roll });
 export const fansOf = (a: { fans: number[] }) => Math.round(a.fans.reduce((x, y) => x + y, 0));
 export const solo = (a: { style: Style }) => STYLES[a.style].solo;
 export const homeOf = (a: { cast: Member[] }) => COUNTRIES[talent(a.cast[0]?.id ?? 1).country]!.r;
 const avg = (n: number[]) => (n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0);
 
-// ---------- auditions ----------
-/** The next person at the audition. Those who can do the job come in more often than not. */
-export function candidate(s: Save, style: Style, taken: number[], n: number): Talent {
-  const used = new Set([...taken, ...s.acts.flatMap((a) => a.cast.map((m) => m.id))]);
+// ---------- people to choose from ----------
+/** Someone to choose. Most of them can do the job well. */
+export function candidate(roll: number, style: Style, taken: number[], n: number): Talent {
+  const used = new Set(taken);
   const names = new Set(taken.map((i) => talent(i).name));
-  const r = dice(s.roll + n * 7919);
+  const r = dice(roll + n * 7919);
   let last = talent(1);
   for (let i = 0; i < 40; i++) {
     const t = talent(1000 + Math.floor(r() * 8_000_000));
@@ -64,14 +71,10 @@ export function rolesFor(style: Style, ids: number[]): Role[] {
   for (const pass of [0, 1]) for (const role of [...rest]) { const i = people.findIndex((t, k) => !out[k] && (pass ? true : t.plays.includes(role))); if (i >= 0) { out[i] = role; rest.splice(rest.indexOf(role), 1); } }
   return out.map((r) => r ?? "guitar");
 }
-export function sign(s: Save, style: Style, ids: number[]): Act {
-  const act: Act = { gid: `${(s.made + 1).toString(36)}${Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, "0")}`, name: "", style, cast: ids.map((id) => ({ id, name: talent(id).name })), roles: rolesFor(style, ids), fits: ids.map((id) => talent(id).fit), pal: 0, fans: REGIONS.map(() => 0), songs: [], posts: [], ready: 0, out: 0, show: 0, drill: 0, seq: 0, dressed: false, named: false };
-  s.acts.push(act);
-  s.made++;
-  s.roll = (s.roll + 104729) % 1e9;
-  return act;
+export function sign(style: Style, ids: number[]): Act {
+  const gid = Array.from({ length: 6 }, () => Math.floor(Math.random() * 36).toString(36)).join("");
+  return { gid: `a${gid}`, name: "", style, cast: ids.map((id) => ({ id, name: talent(id).name })), roles: rolesFor(style, ids), fits: ids.map((id) => talent(id).fit), pal: 0, fans: REGIONS.map(() => 0), songs: [], posts: [], ready: 0, out: 0, show: 0, drill: 0, seq: 0, dressed: false, named: false };
 }
-export const COST_ACT = 1000;
 
 // ---------- what the world likes ----------
 const MOODS: Mood[] = ["bright", "sunny", "bold", "gentle"];
@@ -85,13 +88,13 @@ export function demos(s: Save, a: Act): { t: Track; mix: boolean }[] {
   const mixed = [...TRACKS].map((t) => ({ t, k: r() + (used.has(t.id) ? 2 : 0) })).sort((x, y) => x.k - y.k);
   return mixed.slice(0, 3).map(({ t }) => ({ t, mix: used.has(t.id) }));
 }
-/** The best singers for the two verses, and everyone who can hold a tune for the chorus. */
-export function bestParts(a: Act): number[][] {
+/** The best singers for the two verses, everyone who can hold a tune for the chorus, and one for the bridge. */
+export function bestParts(a: Pick<Act, "cast" | "roles">): number[][] {
   const order = a.cast.map((m, i) => [talent(m.id).sing + (a.roles[i] === "mic" ? 1.5 : 0) - (a.roles[i] === "drums" ? 0.6 : 0), i] as const).sort((x, y) => y[0] - x[0]).map((x) => x[1]);
   const all = order.filter((i) => talent(a.cast[i]!.id).sing >= 3);
-  return [[order[0]!], [order[1] ?? order[0]!], (all.length ? all : [order[0]!]).slice(0, 4)];
+  return [[order[0]!], [order[1] ?? order[0]!], (all.length ? all : [order[0]!]).slice(0, 4), [order[2] ?? order[0]!]];
 }
-export const partsOf = (who: number[][]): number[][] => Array.from({ length: 12 }, (_, l) => who[l < 4 ? 0 : l < 8 ? 1 : 2] ?? [0]);
+export const partsOf = (who: number[][]): number[][] => Array.from({ length: 16 }, (_, l) => who[l < 4 ? 0 : l < 8 ? 1 : l < 12 ? 2 : 3] ?? who[0] ?? [0]);
 /** How good a recording is, from 0 to 100, and what helped or held it back. */
 export function record(s: Save, a: Act, d: Draft): { q: number; notes: { good: boolean; text: string }[] } {
   const t = track(d.id);
@@ -107,104 +110,134 @@ export function record(s: Save, a: Act, d: Draft): { q: number; notes: { good: b
   ];
   return { q, notes };
 }
-export const VIDEOS: { name: string; where: Scene; cost: number; pull: number; line: string }[] = [
-  { name: "Street video", where: "busker", cost: 0, pull: 1, line: "Filmed round the corner." },
-  { name: "Rooftop video", where: "rooftop", cost: 1500, pull: 1.3, line: "City lights behind them." },
-  { name: "TV studio", where: "tv", cost: 8000, pull: 1.6, line: "A bright, colourful set." },
-  { name: "Arena video", where: "arena", cost: 40000, pull: 2.1, line: "A giant screen and lights." },
+export const VIDEOS: { name: string; where: Scene; need: number; pull: number; line: string }[] = [
+  { name: "Street video", where: "busker", need: 0, pull: 1, line: "Filmed round the corner." },
+  { name: "Rooftop video", where: "rooftop", need: 2_000, pull: 1.3, line: "City lights behind you." },
+  { name: "TV studio", where: "tv", need: 30_000, pull: 1.6, line: "A bright, colourful set." },
+  { name: "Arena video", where: "arena", need: 300_000, pull: 2.1, line: "A giant screen and lights." },
 ];
+/** How well the steps suit the song: 1 is plain, 1.15 is just right. Solo artists need no choreographer. */
+export const danceFit = (d: { id: string; dance?: Dance }) => (d.dance ? (CHOREOGRAPHERS[d.dance.by]?.mood === track(d.id).mood ? 1.15 : 1.06) : 1);
 /** The bigger an act is, the fewer people have never heard of them. */
 const room = (fans: number) => 0.17 / (1 + fans / 4e6);
-export type Launch = { plays: number; place: number; gained: number[]; lost: number; money: number; loved: number[]; first: boolean };
+export type Launch = { plays: number; place: number; gained: number[]; lost: number; loved: number[]; first: boolean };
 export function release(s: Save, a: Act, video: number): Launch {
   const d = a.draft!;
   const q = d.q ?? 50;
   const v = VIDEOS[video]!;
-  s.money -= Math.min(s.money, v.cost);
   const mood = track(d.id).mood;
   const loved = REGIONS.map((_, r) => r).filter((r) => taste(s.week, r) === mood);
   const before = fansOf(a);
-  const pull = (q / 60) ** 2 * v.pull * (1 + loved.length * 0.12);
+  const pull = (q / 60) ** 2 * v.pull * (1 + loved.length * 0.12) * danceFit(d);
   const plays = Math.round(pull * (6000 + 2.4 * before ** 0.87) * (d.mix ? 0.7 : 1));
   const poor = q < 45;
   const home = homeOf(a);
   const want = REGIONS.map((_, r) => (r === home ? 3 : 1) * (loved.includes(r) ? 2.2 : 1));
   const sum = want.reduce((x, y) => x + y, 0);
   const gained = want.map((w) => (poor ? 0 : Math.round((plays * room(before) * w) / sum)));
-  // A weak song costs a few fans and a little money, and nothing worse
+  // A weak song costs a few fans, and nothing worse
   const lost = poor ? Math.round(before * 0.03) : 0;
   a.fans = a.fans.map((f, r) => Math.max(0, f + gained[r]! - (poor ? f * 0.03 : 0)));
-  const money = poor ? -Math.min(s.money, 200) : Math.round(plays * 0.03);
-  s.money += money;
   const first = !a.songs.length;
-  const song: Song = { id: d.id, beat: d.beat, q, week: s.week, now: plays, total: plays, peak: 99, place: 99, who: d.who, mix: d.mix, video };
+  const song: Song = { id: d.id, beat: d.beat, q, week: s.week, now: plays, total: plays, peak: 99, place: 99, who: d.who, mix: d.mix, video, ...(d.dance ? { dance: d.dance } : {}), ...(d.take ? { take: d.take } : {}), ...(d.voice ? { voice: d.voice } : {}) };
   a.songs.unshift(song);
   a.out = s.week;
   a.ready = Math.max(0, a.ready - 1);
   a.draft = undefined;
-  post(a, "video", d.id, home, s.week);
+  post(a, { k: "video", s: d.id, r: home, w: s.week, ...(d.take ? { take: d.take } : {}), ...(d.voice ? { voice: d.voice } : {}) });
   rank(s);
-  return { plays, place: song.place, gained, lost, money, loved, first };
+  return { plays, place: song.place, gained, lost, loved, first };
 }
-export function post(a: Act, k: PostKind, s: string, r: number, w: number) { a.posts.unshift({ n: ++a.seq, k, s, r, w }); a.posts.length = Math.min(a.posts.length, 8); }
+/** A wall keeps the newest 30 posts. */
+export function post(a: Act, p: Omit<Post, "n">): Post { const x = { n: ++a.seq, t: today(), ...p }; a.posts.unshift(x); a.posts.length = Math.min(a.posts.length, 30); return x; }
+export const POSTS_A_WEEK = 3;
+export const postsLeft = (s: Save) => (s.act.wall?.w === s.week ? Math.max(0, POSTS_A_WEEK - s.act.wall.n) : POSTS_A_WEEK);
+/** Put a clip, a cover or a picture with fans on the wall. Every post brings a few new fans. */
+export function share(s: Save, p: { k: "clip" | "cover" | "fans"; s: string; r: number; o?: string; b?: BeatId; take?: string; voice?: string }): number {
+  const a = s.act;
+  if (!postsLeft(s)) return 0;
+  a.wall = a.wall?.w === s.week ? { w: s.week, n: a.wall.n + 1 } : { w: s.week, n: 1 };
+  post(a, { ...p, w: s.week });
+  const won = Math.round((p.k === "cover" ? 90 : 60) + 1.1 * fansOf(a) ** 0.62 * (p.take || p.voice ? 1.4 : 1));
+  a.fans[p.r] = a.fans[p.r]! + won;
+  return won;
+}
 
 // ---------- the chart ----------
-export type Row = { key: string; gid: string; act: string; title: string; plays: number; mine: boolean };
+export type Row = { key: string; gid: string; act: string; title: string; plays: number; mine: boolean; /** Of 100 fans, how many live in each region. */ spread: number[]; home: number };
 export const titleOf = (x: { id: string; mix: boolean; beat: BeatId }) => track(x.id).title + (x.mix ? " (New Mix)" : "");
-export function chart(s: Save, others: Row[] = []): Row[] {
-  const mine = s.acts.flatMap((a) => a.songs.filter((x) => x.now > 500).map((x): Row => ({ key: `${a.gid}:${x.id}:${x.week}`, gid: a.gid, act: a.name, title: titleOf(x), plays: x.now, mine: true })));
-  return [...mine, ...others.filter((o) => !o.mine), ...npcSongs()].sort((a, b) => b.plays - a.plays);
+export const spreadOf = (fans: number[]) => { const all = fans.reduce((x, y) => x + y, 0); return fans.map((f) => (all ? Math.round((f / all) * 100) : 12)); };
+export const countryOf = (a: { cast: Member[] }) => talent(a.cast[0]?.id ?? 1).country;
+/** Where a chart is for: the world, one region, or one country. */
+export type Place = { r?: number; c?: number };
+/** How much of an artist's following is in a place. A country's part of its region is fixed for each artist, and bigger at home. */
+export function part(gid: string, spread: number[], home: number, at: Place): number {
+  const r = at.c !== undefined ? COUNTRIES[at.c]!.r : at.r;
+  if (r === undefined) return 1;
+  const there = (spread[r] ?? 0) / 100;
+  if (at.c === undefined) return there;
+  let seed = 7;
+  for (const ch of gid) seed = (seed * 31 + ch.charCodeAt(0)) % 1_000_003;
+  const weigh = (c: number) => 0.5 + dice(seed + c * 613)() + (c === home ? 2.5 : 0);
+  const all = COUNTRIES.reduce((n, x, c) => (x.r === r ? n + weigh(c) : n), 0);
+  return (there * weigh(at.c)) / all;
+}
+export function chart(s: Save, others: Row[] = [], at: Place = {}): Row[] {
+  const a = s.act;
+  const mine = a.songs.filter((x) => x.now > 500).map((x): Row => ({ key: `${a.gid}:${x.id}:${x.week}`, gid: a.gid, act: a.name, title: titleOf(x), plays: x.now, mine: true, spread: spreadOf(a.fans), home: countryOf(a) }));
+  const all = [...mine, ...others.filter((o) => !o.mine), ...npcSongs()];
+  const here = at.r === undefined && at.c === undefined ? all : all.map((x) => ({ ...x, plays: Math.round(x.plays * part(x.gid, x.spread, x.home, at)) })).filter((x) => x.plays > 0);
+  return here.sort((x, y) => y.plays - x.plays);
 }
 let around: Row[] = [];
 /** Songs by other players, from the shared world. */
 export const setAround = (r: Row[]) => { around = r; };
 export function rank(s: Save) {
   const c = chart(s, around);
-  for (const a of s.acts) for (const x of a.songs) { const i = c.findIndex((r) => r.key === `${a.gid}:${x.id}:${x.week}`); x.place = i < 0 ? 99 : i + 1; x.peak = Math.min(x.peak, x.place); }
+  const a = s.act;
+  for (const x of a.songs) { const i = c.findIndex((r) => r.key === `${a.gid}:${x.id}:${x.week}`); x.place = i < 0 ? 99 : i + 1; x.peak = Math.min(x.peak, x.place); }
 }
 
 // ---------- shows ----------
-export const VENUES: { name: string; where: Scene; need: number; cost: number; fans: number; pay: number; crowd: number; line: string }[] = [
-  { name: "Street corner", where: "busker", need: 0, cost: 0, fans: 300, pay: 250, crowd: 0.5, line: "Free to play. A hat for coins." },
-  { name: "Little club", where: "club", need: 3000, cost: 600, fans: 1200, pay: 1500, crowd: 0.8, line: "Warm lights and a full room." },
-  { name: "Festival", where: "festival", need: 40000, cost: 6000, fans: 7000, pay: 13000, crowd: 1, line: "Sunset on the big stage." },
-  { name: "Arena", where: "arena", need: 400000, cost: 40000, fans: 40000, pay: 85000, crowd: 1, line: "Thousands of little lights." },
+export const VENUES: { name: string; where: Scene; need: number; fans: number; crowd: number; line: string }[] = [
+  { name: "Street corner", where: "busker", need: 0, fans: 300, crowd: 0.5, line: "Anyone can stop and listen." },
+  { name: "Little club", where: "club", need: 3000, fans: 1200, crowd: 0.8, line: "Warm lights and a full room." },
+  { name: "Festival", where: "festival", need: 40000, fans: 7000, crowd: 1, line: "Sunset on the big stage." },
+  { name: "Arena", where: "arena", need: 400000, fans: 40000, crowd: 1, line: "Thousands of little lights." },
 ];
-export function play(s: Save, a: Act, venue: number, region: number, cheer: number): { fans: number; money: number } {
+export function play(s: Save, venue: number, region: number, cheer: number): number {
+  const a = s.act;
   const v = VENUES[venue]!;
   const best = Math.max(50, ...a.songs.slice(0, 3).map((x) => x.q));
   const k = (0.6 + best / 180) * (0.8 + cheer * 0.5) * (a.songs[0] && taste(s.week, region) === track(a.songs[0].id).mood ? 1.3 : 1);
   const fans = Math.round(v.fans * k);
-  const money = Math.round(v.pay * k - v.cost + Math.min(a.fans[region]! * 0.02, v.pay));
   a.fans[region] = a.fans[region]! + fans;
-  s.money = Math.max(0, s.money + money);
   a.show = s.week;
-  post(a, "show", a.songs[0]?.id ?? "", region, s.week);
-  return { fans, money };
+  post(a, { k: "show", s: a.songs[0]?.id ?? "", r: region, w: s.week });
+  return fans;
 }
 
 // ---------- the week ----------
-export type Week = { week: number; money: number; songs: { act: string; title: string; from: number; to: number }[]; awards?: Prize[] };
+export type Week = { week: number; fans: number; songs: { title: string; from: number; to: number }[]; awards?: Prize[] };
 export type Prize = { prize: string; list: { name: string; mine: boolean; gid: string }[]; win: number };
 export function nextWeek(s: Save): Week {
-  const before = s.acts.flatMap((a) => a.songs.filter((x) => x.place <= 60).map((x) => ({ a, x, from: x.place })));
-  let money = 0;
-  for (const a of s.acts) for (const x of a.songs) if (x.now > 0) {
+  const a = s.act;
+  const before = a.songs.filter((x) => x.place <= 60).map((x) => ({ x, from: x.place }));
+  const had = fansOf(a);
+  for (const x of a.songs) if (x.now > 0) {
     // Good songs stay around for longer
     x.now = Math.round(x.now * (0.58 + x.q * 0.0028));
     if (x.now < 300) x.now = 0;
     x.total += x.now;
-    money += x.now * 0.03;
     const r = Math.floor(dice(s.week + x.week * 7)() * 8);
     a.fans[r] = a.fans[r]! + Math.round(x.now * 0.08 * room(fansOf(a)));
   }
-  s.money += Math.round(money);
   s.week++;
   rank(s);
-  return { week: s.week, money: Math.round(money), songs: before.map(({ a, x, from }) => ({ act: a.name, title: titleOf(x), from, to: x.place })), awards: s.week % 12 === 0 && s.acts.some((a) => a.songs.length) ? prizes(s) : undefined };
+  return { week: s.week, fans: fansOf(a) - had, songs: before.map(({ x, from }) => ({ title: titleOf(x), from, to: x.place })), awards: s.week % 12 === 0 && a.songs.length ? prizes(s) : undefined };
 }
 function prizes(s: Save): Prize[] {
-  const acts = s.acts.filter((a) => a.songs.length);
+  const a = s.act;
   const rivals = npcSongs();
   const r = dice(s.week * 71);
   const make = (prize: string, mine: { gid: string; name: string; plays: number }[], label: (x: Row) => string): Prize => {
@@ -214,46 +247,52 @@ function prizes(s: Save): Prize[] {
     const power = [best?.plays ?? 0, ...pool.map((x) => x.plays * (0.35 + r() * 0.5))].slice(best ? 0 : 1);
     return { prize, list, win: power.indexOf(Math.max(...power)) };
   };
-  const all = acts.flatMap((a) => a.songs.filter((x) => s.week - x.week <= 12).map((x) => ({ gid: a.gid, name: `${titleOf(x)}, ${a.name}`, plays: x.total })));
-  const out = [make("Song of the season", all, (x) => `${x.title}, ${x.act}`), make("Act of the season", acts.map((a) => ({ gid: a.gid, name: a.name, plays: fansOf(a) * 2 })), (x) => x.act)];
-  for (const p of out) { const w = p.list[p.win]!; if (w.mine) { s.awards.unshift({ w: s.week, gid: w.gid, name: w.name, prize: p.prize }); s.money += 5000; const a = s.acts.find((q) => q.gid === w.gid)!; post(a, "award", a.songs[0]?.id ?? "", 0, s.week); } }
+  const all = a.songs.filter((x) => s.week - x.week <= 12).map((x) => ({ gid: a.gid, name: `${titleOf(x)}, ${a.name}`, plays: x.total }));
+  const out = [make("Song of the season", all, (x) => `${x.title}, ${x.act}`), make("Artist of the season", [{ gid: a.gid, name: a.name, plays: fansOf(a) * 2 }], (x) => x.act)];
+  for (const p of out) { const w = p.list[p.win]!; if (w.mine) { s.awards.unshift({ w: s.week, gid: w.gid, name: w.name, prize: p.prize }); post(a, { k: "award", s: a.songs[0]?.id ?? "", r: 0, w: s.week }); } }
   return out;
 }
 
 // ---------- goals ----------
-const top = (s: Save) => Math.min(99, ...s.acts.flatMap((a) => a.songs.map((x) => x.peak)));
-const most = (s: Save) => Math.max(0, ...s.acts.map(fansOf));
-export const GOALS: { id: string; text: string; pay: number; done: (s: Save) => boolean }[] = [
-  { id: "song", text: "Release your first song", pay: 500, done: (s) => s.acts.some((a) => a.songs.length > 0) },
-  { id: "show", text: "Play a show", pay: 500, done: (s) => s.acts.some((a) => a.show > 0) },
-  { id: "top40", text: "Get into the top 40", pay: 1000, done: (s) => top(s) <= 40 },
-  { id: "k10", text: "Reach 10,000 fans", pay: 1500, done: (s) => most(s) >= 10_000 },
-  { id: "both", text: "Have a solo artist and a band", pay: 2000, done: (s) => s.acts.some(solo) && s.acts.some((a) => !solo(a)) },
-  { id: "top20", text: "Get into the top 20", pay: 3000, done: (s) => top(s) <= 20 },
-  { id: "k100", text: "Reach 100,000 fans", pay: 6000, done: (s) => most(s) >= 100_000 },
-  { id: "all8", text: "Have 5,000 fans in every region", pay: 8000, done: (s) => s.acts.some((a) => a.fans.every((f) => f >= 5000)) },
-  { id: "top5", text: "Get into the top 5", pay: 10000, done: (s) => top(s) <= 5 },
-  { id: "award", text: "Win a World Pop Award", pay: 10000, done: (s) => s.awards.length > 0 },
-  { id: "m1", text: "Reach 1 million fans", pay: 25000, done: (s) => most(s) >= 1_000_000 },
-  { id: "one", text: "Get to number 1", pay: 50000, done: (s) => top(s) <= 1 },
+const top = (s: Save) => Math.min(99, ...s.act.songs.map((x) => x.peak));
+/** What to aim for, and the new fans that come with it. */
+export const GOALS: { id: string; text: string; gift: number; done: (s: Save) => boolean }[] = [
+  { id: "follow", text: "Follow 3 artists", gift: 100, done: (s) => s.follows.length >= 3 },
+  { id: "song", text: "Release your first song", gift: 200, done: (s) => s.act.songs.length > 0 },
+  { id: "say", text: "Comment on another artist's post", gift: 100, done: (s) => Object.values(s.said).some((c) => c.length > 0) },
+  { id: "show", text: "Play a show", gift: 200, done: (s) => s.act.show > 0 },
+  { id: "cover", text: "Post a cover of someone's song", gift: 300, done: (s) => s.act.posts.some((p) => p.k === "cover") },
+  { id: "top40", text: "Get into the top 40", gift: 500, done: (s) => top(s) <= 40 },
+  { id: "k10", text: "Reach 10,000 fans", gift: 500, done: (s) => fansOf(s.act) >= 10_000 },
+  { id: "top20", text: "Get into the top 20", gift: 1000, done: (s) => top(s) <= 20 },
+  { id: "k100", text: "Reach 100,000 fans", gift: 4000, done: (s) => fansOf(s.act) >= 100_000 },
+  { id: "all8", text: "Have 5,000 fans in every region", gift: 4000, done: (s) => s.act.fans.every((f) => f >= 5000) },
+  { id: "top5", text: "Get into the top 5", gift: 5000, done: (s) => top(s) <= 5 },
+  { id: "award", text: "Win a World Pop Award", gift: 5000, done: (s) => s.awards.length > 0 },
+  { id: "m1", text: "Reach 1 million fans", gift: 20_000, done: (s) => fansOf(s.act) >= 1_000_000 },
+  { id: "one", text: "Get to number 1", gift: 50_000, done: (s) => top(s) <= 1 },
 ];
 export function claim(s: Save): (typeof GOALS)[number][] {
+  if (!s.act.named) return [];
   const won = GOALS.filter((g) => !s.goals.includes(g.id) && g.done(s));
-  for (const g of won) { s.goals.push(g.id); s.money += g.pay; }
+  const home = homeOf(s.act);
+  for (const g of won) { s.goals.push(g.id); s.act.fans[home] = s.act.fans[home]! + g.gift; }
   return won;
 }
 /** The one thing to do next. */
-export type Step = "name" | "dress" | "song" | "record" | "release" | "show" | "week";
-export function nextStep(s: Save, a: Act): Step {
+export type Step = "name" | "dress" | "follow" | "song" | "moves" | "record" | "release" | "show" | "week";
+/** Groups and bands work with a choreographer. A solo artist is mostly about the song. */
+export const needsMoves = (a: Act) => !solo(a);
+export function nextStep(s: Save): Step {
+  const a = s.act;
   if (!a.named) return "name";
   if (!a.dressed) return "dress";
-  if (a.draft?.q !== undefined) return "release";
-  if (a.draft) return "record";
+  if (!a.songs.length && !a.draft && s.follows.length < 3) return "follow";
+  if (a.draft) return needsMoves(a) && !a.draft.dance ? "moves" : a.draft.q === undefined ? "record" : "release";
   if (a.out < s.week) return "song";
   if (a.show < s.week) return "show";
   return "week";
 }
-export const canRelease = (s: Save, a: Act): string => (a.draft?.q === undefined ? "Record a song first" : a.out >= s.week ? "One release a week" : "");
+export const canRelease = (s: Save): string => (s.act.draft?.q === undefined ? "Record a song first" : s.act.out >= s.week ? "One release a week" : "");
 /** 1234567 as 1.2M. */
 export const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : Math.round(n).toLocaleString("en"));
-export const cash = (n: number) => `${n < 0 ? "-" : ""}$${short(Math.abs(n))}`;

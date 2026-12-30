@@ -15,6 +15,7 @@ export function Btn({ children, onClick, kind = "", disabled, label }: { childre
 /** One big button for what comes next. */
 export const Go = (p: { children: ReactNode; onClick: () => void; disabled?: boolean }) => <Btn kind="go" {...p} />;
 const PATHS: Record<string, string> = {
+  home: "M4 11l8-7 8 7v9h-5.500v-5.500h-5V20H4z",
   acts: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6.5 9a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8",
   charts: "M4 20V11M10 20V4M16 20v-6M21.5 20h-19",
   clips: "M3 6.5A2.5 2.5 0 0 1 5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500zM10 8.700v6.600l5.500-3.300z",
@@ -22,7 +23,7 @@ const PATHS: Record<string, string> = {
   office: "M4 21V6l8-3 8 3v15M9 21v-5h6v5M8.500 9.500h1M14.500 9.500h1M8.500 13h1M14.500 13h1",
   back: "M15 5l-7 7 7 7", close: "M6 6l12 12M18 6L6 18", play: "M8 5.500v13l11-6.500z", stop: "M7 7h10v10H7z", heart: "M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z",
   sound: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11", mute: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5", help: "M9 9a3 3 0 1 1 4.200 2.800c-.8.4-1.200.9-1.200 1.900M12 17.200v.1", plus: "M12 5v14M5 12h14", star: "M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z", search: "M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20", talk: "M4 5h16v11H10l-4.500 4V16H4z",
-  dress: "M9 4l-5 3 2 4 1.500-.7V20h9v-9.700l1.500.7 2-4-5-3a3 3 0 0 1-6 0z", drill: "M12 5.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l7-1.500L19 5M12 7.500V14l-4 7M12 14l5 6", bin: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13", note: "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z", flag: "M5 21V4h13l-3 4.500L18 13H5",
+  dress: "M9 4l-5 3 2 4 1.500-.7V20h9v-9.700l1.500.7 2-4-5-3a3 3 0 0 1-6 0z", drill: "M12 5.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l7-1.500L19 5M12 7.500V14l-4 7M12 14l5 6", bin: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13", mic: "M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.500 3.500 0 0 0 12 15zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3.500", note: "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z", flag: "M5 21V4h13l-3 4.500L18 13H5",
 };
 export const Icon = ({ n, fill }: { n: string; fill?: boolean }) => <svg viewBox="0 0 24 24" className="icon" aria-hidden="true" fill={fill || n === "play" || n === "stop" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[n]} /></svg>;
 export const Round = ({ n, label, onClick, on, className = "" }: { n: string; label: string; onClick: () => void; on?: boolean; className?: string }) => <button type="button" className={`round ${on ? "on" : ""} ${className}`} aria-label={label} title={label} aria-pressed={on} onClick={() => { blip("tap"); onClick(); }}><Icon n={n} fill={on && n === "heart"} /></button>;

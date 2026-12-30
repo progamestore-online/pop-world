@@ -15,7 +15,7 @@ HOME, JOBS, OUT, ME, ALL, UNTIL = sys.argv[1], sys.argv[2], sys.argv[3], int(sys
 RATE, FR, PAD, TAIL = 24000, 600 / 24000, 0.5, 0.7
 
 # Words from other languages, spelled in the sounds the model knows
-OWN = {'vamos': 'bɑmos', 'every': 'ɛvɹi', 'skies': 'skIz', 'wants': 'wɑnts', 'markets': 'mɑɹkəts', 'borrowed': 'bɑɹOd', 'headlights': 'hɛdlIts', 'uncles': 'ʌŋkəlz', 'babies': 'bAbiz'}
+from songs import OWN_WORDS as OWN
 VOWEL = set('AIOQWYaeiouɑɐɒæəɚɛɜɪʊʌɔᵊᵻ')
 HUM = set('mnŋlɹɾwjvzðbdɡʒ')
 SHORTEST = {**{c: 3 for c in 'ptkbdɡʧʤhszʃʒfvθð'}, **{c: 2 for c in 'mnŋlɹwj'}}
@@ -177,6 +177,11 @@ def line(words, notes, beat, style, seed=0):
         elif kind[j] in HUM:
             voiced[s] = True
             amp[s] = np.maximum(amp[s], full * .85)
+        elif kind[j] == ' ' and pos[j + 2] - pos[j + 1] > 12:
+            # A rest is silent. When talking, words run into each other, so the voice would hum through it
+            q = np.arange(pos[j + 2] - pos[j + 1]); fade = np.clip(1 - np.minimum(q, q[::-1]) / 5, 0, 1)
+            amp[s] = a.min() + (amp[s] - a.min()) * fade
+            voiced[s] &= fade > 0
     starts = [pos[v + 1] for v in vi] + [size]
     for i in range(k):
         note[starts[i]:starts[i + 1]] = sung[i]
@@ -189,9 +194,10 @@ def line(words, notes, beat, style, seed=0):
         q0, long = starts[i], starts[i + 1] - starts[i]
         dip = r.uniform(.05, .2)
         g[q0:q0 + min(7, long)] -= np.linspace(dip, 0, 7)[:min(7, long)]
-        if long > 44:
-            tt = np.arange(long - 36)
-            g[q0 + 36:starts[i + 1]] += .05 * np.minimum(1, tt / 20) * np.sin(2 * np.pi * 5.2 * tt * .0125)
+        # A held note starts straight and then begins to wave, a little wider the longer it lasts
+        if long > 34:
+            tt = np.arange(long - 24)
+            g[q0 + 24:starts[i + 1]] += np.minimum(.24, .07 + tt * .0022) * np.minimum(1, tt / 18) * np.sin(2 * np.pi * np.cumsum(5.1 + .5 * np.minimum(1, tt / 60)) * .0125)
         # The last note of a line lets go a little
         if i == k - 1 and long > 12:
             g[starts[i + 1] - 10:] -= np.linspace(0, .5, len(g) - starts[i + 1] + 10)
@@ -202,6 +208,21 @@ def line(words, notes, beat, style, seed=0):
     y = sing.run(['audio'], {**feed(ids, style), 'dur': dur[None], 'f0': f0[None].astype(np.float32), 'amp': amp[None]})[0]
     return np.asarray(y, np.float64).reshape(-1), lead - EARLY * .0125
 
+def sung(words, notes, beat, style, seed):
+    """A line with a small word before and after it, cut away again: on its own, a line starts and ends in a whisper."""
+    high = [m for m, _ in notes if m is not None]; a, gap = .4, .25
+    y, lead = line(['and', *words, 'and'], [(high[0], a / beat), (None, gap / beat), *notes, (None, gap / beat), (high[-1], a / beat)], beat, style, seed)
+    y = y[int((a + gap) * RATE):]; n = int((lead + sum(b for _, b in notes) * beat + gap * .7) * RATE)
+    # Then every note is brought near the same loudness, the way a singer works the microphone
+    t, at, db = lead, [], []
+    for m, b in notes:
+        if m is not None:
+            s = y[int((t + .02) * RATE):int((t + b * beat * .8) * RATE)]
+            at.append(t + b * beat * .4); db.append(20 * np.log10(np.sqrt(np.mean(s ** 2)) + 1e-5))
+        t += b * beat
+    want = np.median(db); lift = np.clip((want - np.array(db)) * .75, -6, 11)
+    return y[:n] * 10 ** (np.interp(np.arange(len(y[:n])) / RATE, at, lift) / 20), lead
+
 def song(job):
     style = sum(w * styles[v] for v, w in job['mix'])
     up, beat = job['young'] / 100, 60 / job['bpm']
@@ -209,7 +230,7 @@ def song(job):
     whole = np.zeros(slot * len(job['lines']))
     for i, (words, notes) in enumerate(job['lines']):
         tune = [(None if p[0] == 'r' else int(p[0]) + job['key'] - 12 * np.log2(up), int(p[1]) / 4) for p in (q.split('/') for q in notes.split())]
-        y, lead = line(words.split(), tune, beat * up, style, i + 7)
+        y, lead = sung(words.split(), tune, beat * up, style, i + 7)
         # Sung lower and slower, then played a little faster: that is what makes the voice sound young
         y, lead = resample_poly(y, 100, job['young']), lead / up
         loud = np.sqrt(np.mean(np.sort(y ** 2)[len(y) // 2:]))

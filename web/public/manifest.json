@@ -1,7 +1,7 @@
 {
   "name": "Pop World",
   "short_name": "Pop World",
-  "description": "Run a music company. Find solo singers and bands from all over the world and send them up the charts.",
+  "description": "Be a singer or a band. Make songs, record them, follow other artists and climb the charts around the world.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
