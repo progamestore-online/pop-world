@@ -21,7 +21,7 @@ import { problems } from "../game/drills.ts";
 const pace = (t: Track) => (t.bpm >= 116 ? "Fast" : t.bpm >= 98 ? "Medium" : "Slow");
 /** Make a song from parts that fit together, or take one that is ready. Then choose who sings what. */
 /** Songs from parts wait until every part is sung. */
-const PARTS_READY = false;
+const PARTS_READY = true;
 export function PickSong() {
   const { s, a, change, go } = useGame();
   const [step, setStep] = useState<"kind" | "mix" | "ready" | "beat" | "who">(PARTS_READY ? "kind" : "ready");

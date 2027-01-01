@@ -104,7 +104,7 @@ export function Settings() {
           : <div className="row"><Btn kind="small" onClick={() => setBin("one")}>Delete {name}</Btn>{more.length > 0 && <Btn kind="small" onClick={() => setBin("all")}>Delete them all</Btn>}</div>}
       <div className="credits">
         <p>Everyone in this game is made up. Songs, words and beats are original.</p>
-        <p>Singing voices: Kokoro (Apache 2.0). 3D people: VRoid sample models (CC0). Name safety: obscenity (MIT) and the LDNOOBW list (CC BY 4.0). Letters: Manrope and Fraunces (OFL).</p>
+        <p>Singing voices: Kokoro (Apache 2.0). Instruments: FluidR3 GM (MIT). 3D people: VRoid sample models (CC0). Name safety: obscenity (MIT) and the LDNOOBW list (CC BY 4.0). Letters: Manrope and Fraunces (OFL).</p>
         <p>More games at <a href="https://progamestore.online" rel="noreferrer" target="_blank">progamestore.online</a></p>
       </div>
     </Page>
