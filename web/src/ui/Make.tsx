@@ -13,7 +13,7 @@ import { type Act, bestParts, type Dance, danceFit, demos, fansOf, type Launch, 
 import { bent, moved, packMoves, rateFor, type Paths, withPath } from "../game/take.ts";
 import { Btn, Face, Go, Icon, Page, peopleOf, Picture } from "./bits.tsx";
 import { Canvas } from "./Canvas.tsx";
-import { useGame } from "./game.tsx";
+import { useGame, type View } from "./game.tsx";
 import { isMix, Mixer } from "./Mixer.tsx";
 import { type Finger, Performance, type Tune } from "./Performance.tsx";
 
@@ -21,14 +21,14 @@ const pace = (t: Track) => (t.bpm >= 116 ? "Fast" : t.bpm >= 98 ? "Medium" : "Sl
 /** Make a song from parts that fit together, or take one that is ready. Then choose who sings what. */
 /** Songs from parts wait until every part is sung. */
 const PARTS_READY = true;
-export function PickSong() {
-  const { s, a, change, go } = useGame();
-  const [step, setStep] = useState<"kind" | "mix" | "ready" | "beat" | "who">(PARTS_READY ? "kind" : "ready");
+export function PickSong({ from }: { from?: Extract<View, { k: "song" }>["from"] }) {
+  const { s, a, change, go, askAi } = useGame();
+  const [step, setStep] = useState<"kind" | "mix" | "ready" | "beat" | "who">(from ? from.step : PARTS_READY ? "kind" : "ready");
   const list = useMemo(() => demos(s, a), [a.gid]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mixes] = useState(() => FAMILY_IDS.map((f) => ({ f, mix: freshMix(f, Math.random), beat: FAMILIES[f].beats[Math.floor(Math.random() * 5)]! })));
-  const [kind, setKind] = useState(0);
+  const [kind, setKind] = useState(from ? FAMILY_IDS.indexOf(familyOf(mixOf(from.id)!)) : 0);
   const [pick, setPick] = useState(0);
-  const [song, setSong] = useState<{ id: string; beat: BeatId }>({ id: list[0]!.t.id, beat: list[0]!.t.beats[0]! });
+  const [song, setSong] = useState<{ id: string; beat: BeatId }>(from ?? { id: list[0]!.t.id, beat: list[0]!.t.beats[0]! });
   const [who, setWho] = useState<number[][]>(bestParts(a));
   const [on, setOn] = useState("");
   const p = useRef<Player | undefined>(undefined);
@@ -45,7 +45,7 @@ export function PickSong() {
     timer.current = window.setInterval(() => { if ((p.current?.beat() ?? 99) >= lengthOf("hook", tr.id)) quiet(); }, 300);
   };
   /** A song with a name this act already used comes out as a new mix. */
-  const save = (id: string, beat: BeatId) => { quiet(); const mix = a.songs.some((x) => track(x.id).title === track(id).title); change((x) => { x.act.draft = { id, beat, who, mix }; }); go({ k: needsMoves(a) ? "moves" : "record" }); };
+  const save = (id: string, beat: BeatId) => { quiet(); const mix = a.songs.some((x) => track(x.id).title === track(id).title); change((x) => { x.act.draft = { id, beat, who, mix }; }); if (from) askAi(from.n); go({ k: needsMoves(a) ? "moves" : "record" }); };
   const one = a.cast.length === 1;
   const chosen = (id: string, beat: BeatId) => { quiet(); setSong({ id, beat }); if (one) save(id, beat); else setStep("who"); };
   const best = () => {
@@ -59,10 +59,10 @@ export function PickSong() {
   const flip = (part: number, i: number) => setWho(who.map((w, k) => (k !== part ? w : part !== 2 ? [i] : w.includes(i) ? (w.length > 1 ? w.filter((q) => q !== i) : w) : [...w, i].slice(-4))));
   const stage = <Picture a={a} where="booth" live label={a.name} />;
   const made = isMix(song.id);
-  if (step === "mix") { const x = mixes[kind]!; return <Mixer key={x.f} a={a} first={made && familyOf(mixOf(song.id)!) === x.f ? { mix: mixOf(song.id)!, beat: song.beat } : x} back={() => setStep("kind")} use={chosen} />; }
+  if (step === "mix") { const x = mixes[kind]!; return <Mixer key={x.f} a={a} first={made && familyOf(mixOf(song.id)!) === x.f ? { mix: mixOf(song.id)!, beat: song.beat } : x} back={() => (from ? go({ k: "ai" }) : setStep("kind"))} use={chosen} />; }
   if (step === "kind") {
     return (
-      <Page title="What kind of pop?" back={() => { quiet(); go({ k: "tabs" }); }} stage={stage} foot={<><Go onClick={() => { quiet(); setStep("mix"); }}>Make a {FAMILIES[mixes[kind]!.f].name.toLowerCase().replace(/s$/, "")} song</Go><Btn kind="small" onClick={() => { quiet(); setStep("ready"); }}>Take a ready song instead</Btn></>}>
+      <Page title="What kind of pop?" back={() => { quiet(); go({ k: "tabs" }); }} stage={stage} foot={<><Go onClick={() => { quiet(); setStep("mix"); }}>Make a {FAMILIES[mixes[kind]!.f].name.toLowerCase().replace(/s$/, "")} song</Go><Btn kind="small" onClick={() => { quiet(); setStep("ready"); }}>Take a ready song instead</Btn><button type="button" className="link soft" onClick={() => { quiet(); go({ k: "ai" }); }}>Songs from your AI</button></>}>
         {mixes.map((x, i) => { const id = mixId(x.mix); return (
           <div key={x.f} className="row">
             <button type="button" className={`tile grow ${i === kind ? "on" : ""}`} aria-pressed={i === kind} onClick={() => setKind(i)}><span className="grow"><b>{FAMILIES[x.f].name}</b><small>{FAMILY_LINE[x.f]} {loved(MOOD_OF[x.f])}</small></span></button>
@@ -97,7 +97,7 @@ export function PickSong() {
     );
   }
   return (
-    <Page title="Who sings what?" back={() => { quiet(); setStep(made ? "mix" : "beat"); }} stage={stage} foot={<Go onClick={() => save(song.id, song.beat)}>{needsMoves(a) ? "Now the dance" : "Go to the studio"}</Go>}>
+    <Page title="Who sings what?" back={() => { quiet(); if (from?.step === "who") go({ k: "ai" }); else setStep(made ? "mix" : "beat"); }} stage={stage} foot={<Go onClick={() => save(song.id, song.beat)}>{needsMoves(a) ? "Now the dance" : "Go to the studio"}</Go>}>
       {["First verse", "Second verse", "Chorus", ...(made ? ["Bridge"] : [])].map((n, part) => (
         <div key={n}><h3>{n}</h3><div className="chips">{a.cast.map((m, i) => <button type="button" key={m.id} className={`chip ${who[part]!.includes(i) ? "on" : ""}`} aria-pressed={who[part]!.includes(i)} onClick={() => flip(part, i)}><Face id={m.id} fit={a.fits[i]} size={34} />{m.name}</button>)}</div></div>
       ))}

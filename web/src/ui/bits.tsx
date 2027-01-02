@@ -15,6 +15,7 @@ export function Btn({ children, onClick, kind = "", disabled, label }: { childre
 /** One big button for what comes next. */
 export const Go = (p: { children: ReactNode; onClick: () => void; disabled?: boolean }) => <Btn kind="go" {...p} />;
 const PATHS: Record<string, string> = {
+  lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
   home: "M4 11l8-7 8 7v9h-5.500v-5.500h-5V20H4z",
   acts: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6.5 9a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8",
   charts: "M4 20V11M10 20V4M16 20v-6M21.5 20h-19",

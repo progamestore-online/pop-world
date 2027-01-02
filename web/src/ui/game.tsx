@@ -1,9 +1,11 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { BeatId } from "../audio/beats.ts";
 import { blip } from "../audio/music.ts";
 import { type Card, cardOf } from "../game/card.ts";
 import { npcCard, NPCS } from "../game/others.ts";
 import { open, type Shelf } from "../game/save.ts";
 import { type Act, begin, type Post, type Save, settle } from "../game/state.ts";
+import { type Ai, aiOf, forgetAi, noAi, takeAi } from "../net/ai.ts";
 import { type Around, leave, like, nobody, pull, push, rowsOf, setAround as setRows, talk } from "../net/world.ts";
 
 /** The first version's save stays where it was, untouched. */
@@ -13,13 +15,16 @@ const load = () => caught(open(read(PLACE), read(BEFORE), () => [...crypto.getRa
 /** Songs move on with the real days, also for artists who are not on stage. */
 const caught = (x: Shelf): Shelf => { for (const s of x.list) settle(s); return x; };
 export type View =
-  | { k: "tabs" | "name" | "dress" | "song" | "moves" | "record" | "release" | "help" | "world" | "settings" }
+  | { k: "tabs" | "name" | "dress" | "moves" | "record" | "release" | "help" | "world" | "settings" | "ai" }
+  | { k: "song"; from?: { id: string; beat: BeatId; n: number; step: "mix" | "who" } }
   | { k: "show"; region?: number } | { k: "post"; what?: "clip" | "cover" | "fans" | "video"; of?: string; song?: string } | { k: "visit"; gid: string; post?: number };
 export type Tab = "home" | "feed" | "find" | "charts" | "me";
 type Game = {
   shelf: Shelf; s: Save; a: Act; change: <T>(f: (s: Save) => T) => T; view: View; go: (v: View) => void; back: () => void; tab: Tab; setTab: (t: Tab) => void;
   cards: Card[]; card: (gid: string) => Card | undefined; around: Around; refresh: () => void; toast: string[]; tell: (t: string) => void;
   enter: (gid: string) => void; create: (a: Act) => void; remove: (gid: string) => void; drop: (gid: string) => void; clear: () => Promise<void>;
+  /** Songs from the player's own AI that wait for this artist. */
+  ai: Ai; askAi: (used?: number) => void;
   follow: (gid: string) => void; heart: (gid: string, p: Post) => void; comment: (gid: string, p: Post, c: number) => void;
 };
 const Ctx = createContext<Game>(undefined as unknown as Game);
@@ -31,18 +36,26 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [tab, setTabNow] = useState<Tab>("home");
   const [around, setAround] = useState<Around>(nobody);
   const [toast, setToast] = useState<string[]>([]);
+  const [ai, setAi] = useState<Ai>(noAi);
   const live = useRef(shelf);
   const later = useRef(0);
   const tell = useCallback((t: string) => { setToast((x) => [...x.filter((y) => y !== t), t].slice(-2)); window.setTimeout(() => setToast((x) => x.filter((y) => y !== t)), 3600); }, []);
   const send = useCallback(() => push(live.current.key, live.current.list), []);
+  const askAi = useCallback((used?: number) => {
+    const { key, now, list } = live.current;
+    if (!list.some((x) => x.act.gid === now && x.act.named)) { setAi(noAi); return; }
+    if (used) setAi((old) => ({ ...old, songs: old.songs.filter((x) => x.n !== used) }));
+    void (used ? takeAi(key, now, used) : Promise.resolve(true)).then(() => aiOf(key, now)).then((x) => { if (x && live.current.now === x.gid) setAi(x); });
+  }, []);
   const refresh = useCallback(() => {
+    askAi();
     void pull(live.current.key).then((a) => {
       const now = live.current.now;
       // My other artists live in the same world as everybody else's
       if (a) setRows(rowsOf(a.cards.filter((c) => !(c.mine && c.gid.endsWith(`-${now}`)))));
       setAround((old) => a ?? { ...old, up: false });
     });
-  }, []);
+  }, [askAi]);
   const keep = useCallback((n: Shelf) => {
     live.current = n;
     setShelf(n);
@@ -75,6 +88,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(async () => {
     window.clearTimeout(later.current);
     if (!(await leave(live.current.key)) && live.current.list.some((x) => x.act.named)) { tell("No connection. Try again in a moment."); return; }
+    for (const x of live.current.list) void forgetAi(live.current.key, x.act.gid);
     keep({ ...live.current, now: "", list: [] });
     home();
     refresh();
@@ -83,6 +97,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const list = live.current.list.filter((x) => x.act.gid !== gid);
     // The world is only told about artists that are left, so the last one has to say goodbye by itself
     if (!list.some((x) => x.act.named)) { void clear(); return; }
+    void forgetAi(live.current.key, gid);
     keep({ ...live.current, now: "", list });
     home();
   }, [keep, home, clear]);
@@ -115,6 +130,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     void send().then(() => talk(live.current.key, live.current.now, gid, p.n, c, had)).then(refresh);
   }, [change, send, refresh]);
   const view = trail.at(-1)!;
-  const value = useMemo(() => ({ shelf, s, a: s?.act, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, enter, create, remove, drop, clear, follow, heart, comment }), [shelf, s, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, enter, create, remove, drop, clear, follow, heart, comment]);
+  const value = useMemo(() => ({ shelf, s, a: s?.act, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, enter, create, remove, drop, clear, ai: ai.gid === shelf.now ? ai : noAi, askAi, follow, heart, comment }), [shelf, s, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, enter, create, remove, drop, clear, ai, askAi, follow, heart, comment]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

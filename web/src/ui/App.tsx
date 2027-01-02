@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { hush, stop, useMute } from "../audio/music.ts";
 import { fansOf, short, STYLES } from "../game/state.ts";
+import { AiPage, LinkPage } from "./Ai.tsx";
 import { Face, Icon, Round } from "./bits.tsx";
 import { type Tab, useGame } from "./game.tsx";
 import { ShowPage } from "./Live.tsx";
@@ -17,6 +18,7 @@ export function App() {
   useEffect(() => { document.documentElement.dataset.view = s ? view.k : "who"; }, [view, s]);
   useEffect(() => { if (s) setMaking(false); }, [s]);
   const toasts = <div className="toasts" role="status" aria-live="polite">{toast.map((t) => <p key={t} className="toast">{t}</p>)}</div>;
+  if (window.location.pathname === "/link") return <div className="app"><LinkPage />{toasts}</div>;
   if (!s) return <div className="app">{shelf.list.length && !making ? <Who make={() => setMaking(true)} /> : <NewAct back={shelf.list.length ? () => setMaking(false) : undefined} />}{toasts}</div>;
   const a = s.act;
   // A new artist needs a name and clothes before anything else
@@ -34,7 +36,7 @@ export function App() {
       <nav className="tabs" aria-label="Main">{TABS.map(([k, n, i]) => <button type="button" key={k} className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => { hush(); stop(); setTab(k); }}><Icon n={i} />{n}</button>)}</nav>
       {view.k === "name" && <NamePage />}
       {view.k === "dress" && <Dress />}
-      {view.k === "song" && <PickSong />}
+      {view.k === "song" && <PickSong from={view.from} />}
       {view.k === "moves" && <Moves />}
       {view.k === "record" && <Studio />}
       {view.k === "release" && <ReleasePage />}
@@ -43,6 +45,7 @@ export function App() {
       {view.k === "visit" && <section className="page bare walls" aria-label="Artist"><Round n="back" label="Back" className="backer" onClick={back} /><Profile key={`${view.gid}:${view.post ?? ""}`} gid={view.gid} post={view.post} /></section>}
       {view.k === "world" && <World />}
       {view.k === "settings" && <Settings another={() => { setMaking(true); enter(""); }} />}
+      {view.k === "ai" && <AiPage />}
       {view.k === "help" && <Help back={back} />}
       {toasts}
     </div>

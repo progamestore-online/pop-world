@@ -12,7 +12,7 @@ import { list } from "./Make.tsx";
 const STEP: Record<Step, string> = { name: "Choose a name", dress: "Choose an outfit", song: "Make a song", moves: "Make the dance", record: "Record", release: "Release" };
 /** You, and everything you can make. */
 export function Home() {
-  const { s, a, go, setTab } = useGame();
+  const { s, a, go, setTab, ai } = useGame();
   const step = nextStep(s);
   const hit = a.songs[0];
   const d = a.draft;
@@ -23,6 +23,7 @@ export function Home() {
         <div className="scroll">
           <h1>{a.name || (solo(a) ? "A new singer" : "A new band")}</h1>
           <p className="soft">{d ? `${titleOf(d)} is almost ready.` : hit && hit.now > 0 && hit.place <= 60 ? `${titleOf(hit)} is number ${hit.place} in the world.` : "Make something and share it with the world."}</p>
+          {ai.songs[0] && <button type="button" className="tile aicard" onClick={() => go({ k: "ai" })}><Icon n="star" fill /><span className="grow"><b>{ai.songs.length > 1 ? `${ai.songs.length} new songs from your AI` : `New song from your AI`}</b><small>{track(ai.songs[0].song).title}. Listen and decide.</small></span></button>}
           <Go onClick={() => go({ k: step })}>{step === "record" || step === "release" ? `${STEP[step]} ${track(d!.id).title}` : STEP[step]}</Go>
           {d && <Btn kind="small" onClick={() => go({ k: "song" })}>Start a different song</Btn>}
           <div className="tools">
@@ -87,7 +88,7 @@ export function Settings({ another }: { another: () => void }) {
   const name = a.name || "your artist";
   return (
     <Page title="Settings" back={() => go({ k: "tabs" })}>
-      <div className="row"><Btn onClick={() => go({ k: "help" })}>How to play</Btn>{a.named && <Btn onClick={() => go({ k: "name" })}>New name</Btn>}</div>
+      <div className="row"><Btn onClick={() => go({ k: "help" })}>How to play</Btn><Btn onClick={() => go({ k: "ai" })}>AI songs</Btn>{a.named && <Btn onClick={() => go({ k: "name" })}>New name</Btn>}</div>
       <h2>Your artists</h2>
       <p>You are one artist at a time. Each one has a separate profile, with its own fans and songs.</p>
       <div>{more.map((x) => <button type="button" key={x.act.gid} className="li" onClick={() => enter(x.act.gid)}><Face id={x.act.cast[0]!.id} fit={x.act.fits[0]} pal={x.act.pal} size={46} /><span className="grow"><b>{x.act.name || "New artist"}</b><small>{STYLES[x.act.style].name}, {short(fansOf(x.act))} fans</small></span><span className="end">Switch</span></button>)}</div>

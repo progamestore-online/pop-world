@@ -2,8 +2,8 @@
   "name": "propop-world",
   "main": "src/worker.ts",
   "compatibility_date": "2026-05-01",
-  "assets": { "directory": "./web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  "assets": { "directory": "./web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/mcp", "/authorize", "/token", "/register", "/link", "/.well-known/oauth-*"] },
+  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }, { "name": "STUDIO", "class_name": "Studio" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }, { "tag": "v2", "new_sqlite_classes": ["Studio"] }],
   "routes": [{ "pattern": "pop-world.progamestore.online/*", "zone_name": "progamestore.online" }]
 }

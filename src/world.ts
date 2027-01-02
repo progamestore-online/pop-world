@@ -1,8 +1,9 @@
 // One world for everybody: the artists, who follows whom, likes, ready-made comments and reports.
 // There is no free writing between players. Every name is checked again here.
 import { DurableObject } from "cloudflare:workers";
-import { cleanCard, COMMENTS } from "../web/src/game/card.ts";
+import { type Card, cleanCard, COMMENTS } from "../web/src/game/card.ts";
 import { NPCS } from "../web/src/game/others.ts";
+import { markOf } from "./key.ts";
 
 const MAX_BODY = 500_000;
 const KEEP = 120 * 86_400_000;
@@ -44,13 +45,6 @@ export class World extends DurableObject {
     }
   }
   private all<T>(q: string, ...a: (string | number)[]): T[] { return this.sql.exec(q, ...a).toArray() as T[]; }
-  /** Who is asking. The key stays on their device, and only a one-way mark of it is kept. */
-  private async who(req: Request): Promise<string> {
-    const key = req.headers.get("x-key") ?? "";
-    if (!/^[0-9a-f]{32}$/.test(key)) return "";
-    const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`pop-world ${key}`)));
-    return [...d.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
   private busy(ip: string): boolean {
     const now = Date.now();
     if (this.hits.size > 5000) this.hits.clear();
@@ -70,9 +64,14 @@ export class World extends DurableObject {
     for (const t of ["act", "heart", "say", "report", "follow", "liked", "talk"]) this.sql.exec(`DELETE FROM ${t} WHERE id = ?`, id);
     for (const t of ["follow", "liked", "talk"]) this.sql.exec(`DELETE FROM ${t} WHERE by = ?`, id);
   }
+  /** One artist as the world sees it, for the assistant that is linked to it. */
+  async card(id: string): Promise<Card | undefined> {
+    const r = this.all<{ card: string }>("SELECT card FROM act WHERE id = ?", id)[0];
+    return r && (JSON.parse(r.card) as Card);
+  }
   async fetch(req: Request): Promise<Response> {
     const path = new URL(req.url).pathname.slice(5);
-    const me = await this.who(req);
+    const me = await markOf(req);
     if (req.method === "GET") {
       if (path === "world") {
         const pick = "SELECT id, cid, card, at, plays FROM act WHERE hidden = 0 ORDER BY";

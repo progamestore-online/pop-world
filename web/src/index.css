@@ -288,3 +288,17 @@ a { color: var(--good); font-weight: 700; }
 @media (min-width: 700px) and (orientation: portrait) {
   .starts { grid-template-columns: 1fr; gap: 16px; } .starts .tile { padding: 16px 18px; gap: 22px; } .starts .stylepic { width: 136px; height: 136px; } .starts b { font-size: 24px; } .starts small { font-size: 18px; }
 }
+
+/* Songs from the player's own AI */
+.aicard { background: var(--sun-soft); width: 100%; }
+.aisong { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-bottom: 10px; border-bottom: 2px solid var(--line); }
+.aisong .li { border: 0; }
+.aisong .row { flex-wrap: wrap; }
+.aisong .btn { flex: 1 1 40%; white-space: nowrap; }
+.aisong .btn.go { flex-basis: 100%; }
+.address, .code { font-weight: 800; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); border-radius: 14px; padding: 12px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.code { font: 800 34px/1.1 var(--display); text-align: center; }
+.digits { font: 800 30px/1 var(--display); text-align: center; width: 100%; min-height: 64px; border: 2px solid var(--ink); border-radius: 16px; background: var(--panel); }
+.can { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.can li { display: flex; gap: 10px; align-items: center; font-weight: 700; }
+.can .icon { flex: none; }

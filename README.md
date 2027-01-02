@@ -29,3 +29,10 @@ pnpm exec wrangler dev
 ## Credits
 
 Songs, words and beats are original and MIT licensed with the code. Singing voices come from Kokoro (Apache 2.0). Instrument sounds come from FluidR3 GM, © 2000-2002, 2008 Frank Wen (MIT). The people are built from VRoid sample models (CC0). Name safety uses obscenity (MIT) and the LDNOOBW word list (CC BY 4.0). Fonts are Manrope and Fraunces (OFL).
+
+## Songs from an AI assistant
+
+A player can link their own AI assistant (any app that takes a remote MCP connector) to their artist, at `https://pop-world.progamestore.online/mcp`. The player allows it on a page of the game, `/link`, on the device where the artist is, or with an eight digit code from Me, Settings, AI songs.
+
+- `src/mcp.ts` holds the tools: see the artist, browse the words and music, make a song, take back a waiting song. They pick from the ready parts only, so no text from outside gets into the game.
+- `src/studio.ts` keeps the links, codes and waiting songs. A song waits for the player, who listens, changes, records and releases it. An assistant can't release, post or delete.
