@@ -10,7 +10,7 @@ import { PALS } from "../game/clothes.ts";
 import { person, singer, talent } from "../game/people.ts";
 import { CHOREOGRAPHERS, idea, PARTS } from "../game/dance.ts";
 import { type Act, bestParts, canRelease, type Dance, danceFit, demos, fansOf, type Launch, needsMoves, partsOf, post, record, release, short, solo as alone, taste, titleOf, VIDEOS } from "../game/state.ts";
-import { bent, moved, packMoves, rateFor } from "../game/take.ts";
+import { bent, moved, packMoves, rateFor, type Paths, withPath } from "../game/take.ts";
 import { Btn, Face, Go, Icon, Page, peopleOf, Picture, roomFor } from "./bits.tsx";
 import { Canvas } from "./Canvas.tsx";
 import { useGame } from "./game.tsx";
@@ -148,19 +148,22 @@ export function Moves() {
   );
 }
 
-export type Taken = { take?: string; voice?: string };
-/** Record with a finger on the picture: the singer follows it, or the voice does. Then watch it, and keep it or try again. */
-export function TakeRoom({ a, title, song, where, what, back, done, word, plain }: { a: Act; title: string; song: Tune; where: Scene; what: What; back: () => void; done: (t: Taken) => void; word: string; plain?: string }) {
+export type Taken = Paths & { voice?: string };
+/** Record with a finger on the picture: the singer, the whole band or one of them follows it, or the voice does. Then watch it, and keep it or try again. */
+export function TakeRoom({ a, title, song: given, where, what, back, done, word, plain }: { a: Act; title: string; song: Tune; where: Scene; what: What; back: () => void; done: (t: Taken) => void; word: string; plain?: string }) {
+  // A new recording starts without what an older one did
+  const song: Tune = { ...given, take: undefined, voice: undefined, band: undefined };
+  const many = a.cast.length > 1;
   const [mode, setMode] = useState<"moves" | "song">("moves");
+  const [who, setWho] = useState(many ? -1 : 0);
   const [state, setState] = useState<"ready" | "on" | "look">("ready");
   const [got, setGot] = useState<Taken>({});
   const [again, setAgain] = useState(0);
   const [missed, setMissed] = useState(false);
   const player = useRef<Player | undefined>(undefined);
-  const finger = useRef<Finger>({ x: 0, y: 0, down: false, mode: "moves", list: [] });
+  const finger = useRef<Finger>({ x: 0, y: 0, down: false, mode: "moves", who: 0, list: [] });
   const dot = useRef<HTMLElement>(null);
-  const first = a.cast[0]!.name;
-  const lead = a.cast.length > 1 ? first : a.name;
+  const lead = !many ? a.name : mode === "song" || who < 0 ? "Everyone" : a.cast[who]!.name;
   const touch = (down: boolean) => (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (down && e.type === "pointerdown") try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* The finger is already up. */ }
@@ -172,13 +175,13 @@ export function TakeRoom({ a, title, song, where, what, back, done, word, plain 
     f.y = Math.max(-1, Math.min(1, (1 - py * 2) * 1.25));
     if (dot.current) { dot.current.style.transform = `translate(${px * box.width}px, ${py * box.height}px)`; dot.current.className = `dot ${down ? "on" : ""}`; }
   };
-  const start = (m: "moves" | "song") => { finger.current = { x: 0, y: 0, down: false, mode: m, list: [] }; setMode(m); setMissed(false); setState("on"); };
+  const start = (m: "moves" | "song", to = who) => { finger.current = { x: 0, y: 0, down: false, mode: m, who: to, list: [] }; setWho(to); setMode(m); setMissed(false); setState("on"); };
   const finish = () => {
     if (state !== "on") return;
     const take = packMoves(finger.current.list, rateFor(lengthOf(what, song.id))).slice(0, 400);
     const voice = player.current?.taken() ?? "";
     const worked = mode === "moves" ? moved(take) : bent(voice);
-    if (worked) setGot({ ...got, ...(mode === "moves" ? { take } : { voice }) });
+    if (worked) setGot({ ...got, ...(mode === "song" ? { voice } : many ? { band: withPath(got.band, who, take) } : { take }) });
     setMissed(!worked);
     setState("look");
     blip("good");
@@ -189,7 +192,7 @@ export function TakeRoom({ a, title, song, where, what, back, done, word, plain 
     return (
       <Page tall title={mode === "moves" ? `${lead} follows your finger` : `${lead} sings with your finger`} stage={<>
         <Performance a={a} song={tune} where={where} what={what} player={player} finger={finger} onEnd={finish} />
-        <div className={`pad ${mode}`} role="application" aria-label={mode === "moves" ? "Slide your finger to move the singer" : "Slide up to hold a note, sideways to shake the voice"} onPointerDown={touch(true)} onPointerMove={touch(true)} onPointerUp={touch(false)} onPointerCancel={touch(false)}>
+        <div className={`pad ${mode}`} role="application" aria-label={mode === "moves" ? `Slide your finger to move ${many ? (who < 0 ? "everyone" : lead) : "the singer"}` : "Slide up to hold a note, sideways to shake the voice"} onPointerDown={touch(true)} onPointerMove={touch(true)} onPointerUp={touch(false)} onPointerCancel={touch(false)}>
           {mode === "song" && <><span className="up">Hold the note</span><span className="off">Calm</span><span className="shake">Shaky</span></>}
           <i ref={dot} className="dot" />
         </div></>} foot={<Btn onClick={finish}>That's enough</Btn>}>
@@ -202,16 +205,18 @@ export function TakeRoom({ a, title, song, where, what, back, done, word, plain 
       <Page title={missed ? "No finger this time" : "How do you like it?"} back={() => setState("ready")} stage={<Performance key={again} a={a} song={tune} where={where} what={what} heat={0.6} onEnd={() => setAgain(again + 1)} />}
         foot={<><Go onClick={() => done(got)}>{word}</Go><div className="row"><Btn kind="small" onClick={() => start(mode)}>Try again</Btn><Btn kind="small" onClick={() => start(other)}>{other === "moves" ? "Now the moves" : "Now the voice"}</Btn></div></>}>
         <p>{missed ? "Touch the picture and slide while the music plays." : mode === "moves" ? "Everyone will see it just like this." : "Everyone will hear it just like this."}</p>
+        {many && mode === "moves" && !missed && <><h3>Guide one of them too</h3><div className="chips">{a.cast.map((m, i) => <button type="button" key={m.id} className={`chip ${got.band?.[i + 1] ? "on" : ""}`} onClick={() => start("moves", i)}><Face id={m.id} fit={a.fits[i]} size={34} />{m.name}</button>)}</div></>}
       </Page>
     );
   }
   return (
-    <Page title={title} back={back} stage={<Picture a={a} where={where} live label={a.name} />} foot={<><Go onClick={() => start(mode)}>Record it</Go><Btn kind="small" onClick={() => done({})}>{plain ?? `Let ${lead} do it alone`}</Btn></>}>
+    <Page title={title} back={back} stage={<Picture a={a} where={where} live label={a.name} />} foot={<><Go onClick={() => start(mode)}>Record it</Go><Btn kind="small" onClick={() => done({})}>{plain ?? `Let ${many ? "them" : a.name} do it alone`}</Btn></>}>
       <p>What do you want to guide with your finger?</p>
       <div className="tiles">
-        <button type="button" className={`tile ${mode === "moves" ? "on" : ""}`} aria-pressed={mode === "moves"} onClick={() => setMode("moves")}><Icon n="drill" /><span className="grow"><b>The moves</b><small>{lead} follows your finger.</small></span></button>
+        <button type="button" className={`tile ${mode === "moves" ? "on" : ""}`} aria-pressed={mode === "moves"} onClick={() => setMode("moves")}><Icon n="drill" /><span className="grow"><b>The moves</b><small>{many ? "Everyone, or one of them, follows your finger." : `${lead} follows your finger.`}</small></span></button>
         <button type="button" className={`tile ${mode === "song" ? "on" : ""}`} aria-pressed={mode === "song"} onClick={() => setMode("song")}><Icon n="note" /><span className="grow"><b>The voice</b><small>Hold notes longer, or shake them.</small></span></button>
       </div>
+      {many && mode === "moves" && <div className="chips">{[-1, ...a.cast.keys()].map((i) => <button type="button" key={i} className={`chip ${i === who ? "on" : ""}`} aria-pressed={i === who} onClick={() => setWho(i)}>{i < 0 ? "Everyone" : <><Face id={a.cast[i]!.id} fit={a.fits[i]} size={34} />{a.cast[i]!.name}</>}</button>)}</div>}
     </Page>
   );
 }
@@ -224,12 +229,12 @@ export function Studio() {
   if (!draft) return null;
   const t = track(draft.id);
   const finish = (k: Taken) => {
-    const d = { ...draft, ...k };
+    const d = { ...draft, take: undefined, voice: undefined, band: undefined, ...k };
     const r = record(s, a, d);
     setGot({ ...r, ...k });
     stop();
     blip(r.q >= 60 ? "big" : "good");
-    change((x) => { const b = x.act; if (!b.draft) return; b.draft = { ...b.draft, q: r.q, ...k }; post(b, { k: "studio", s: draft.id, r: 0, w: x.week }); });
+    change((x) => { const b = x.act; if (!b.draft) return; b.draft = { ...b.draft, take: undefined, voice: undefined, band: undefined, q: r.q, ...k }; post(b, { k: "studio", s: draft.id, r: 0, w: x.week }); });
   };
   if (!got) return <TakeRoom a={a} title={titleOf(draft)} song={{ ...draft, ready: a.ready / 3 }} where="booth" what="show" back={() => go({ k: "tabs" })} done={finish} word="Keep this one" />;
   return (

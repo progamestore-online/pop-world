@@ -48,6 +48,37 @@ export function moveAt(take: string, beat: number): Point {
 }
 export const moved = (take?: string) => !!take && /[0-9a-y]/.test(take.slice(1));
 
+/** How many beats each one in a band is behind the one before, so a sweep runs through the line like a wave. */
+export const LAG = 0.15;
+/** `take` is the path of the first one alone. `band` holds a path for everyone together and then one for each, where there is one. */
+export type Paths = { take?: string; band?: string[] };
+/** Someone with a path of their own follows that, and everyone's path whenever their own finger is up. */
+export function over(all: Point | undefined, own: Point | undefined): Point | undefined {
+  if (!all || !own) return own ?? all;
+  const k = own.on;
+  const mix = (a: number, b: number) => a * (1 - k) + b * k;
+  return { x: mix(all.x, own.x), y: mix(all.y, own.y), vx: mix(all.vx, own.vx), x2: mix(all.x2, own.x2), y2: mix(all.y2, own.y2), on: mix(all.on, 1) };
+}
+/** How much someone's own path counts, easing over two beats, so they join the others again without a rush. */
+function own(take: string, beat: number): Point {
+  const p = moveAt(take, beat);
+  return { ...p, on: [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9].reduce((n, d) => n + (beat + d > 0 ? moveAt(take, beat + d).on : p.on), 0) / 7 };
+}
+/** Where everyone is led at this beat, by place in the band. The same for everybody who watches. */
+export function led(p: Paths, n: number, beat: number): (Point | undefined)[] {
+  if (!p.band) return p.take ? [moveAt(p.take, beat)] : [];
+  const [all, ...each] = p.band;
+  return Array.from({ length: n }, (_, i) => over(all ? moveAt(all, beat - i * LAG) : undefined, each[i] ? own(each[i]!, beat) : undefined));
+}
+/** A new path for everyone replaces all the others. One for a single person goes on top. */
+export function withPath(band: string[] | undefined, who: number, take: string): string[] {
+  if (who < 0) return [take];
+  const b = [...(band ?? [""])];
+  while (b.length <= who + 1) b.push("");
+  b[who + 1] = take;
+  return b;
+}
+
 /** A sung line is cut into 16 half beats. Each has a hold (yes or no) and a wobble from 0 to 9. */
 export const SLOTS = 16;
 /** Two verses, a chorus and a bridge, four lines each. */

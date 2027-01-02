@@ -4,7 +4,7 @@ import { npcCard, NPCS, npcSongs } from "../web/src/game/others.ts";
 import { idea } from "../web/src/game/dance.ts";
 import { COUNTRIES, REGIONS } from "../web/src/game/atlas.ts";
 import { move, open } from "../web/src/game/save.ts";
-import { bent, moveAt, moved, packMoves, packVoice, rateFor, voiceAt, voiceText } from "../web/src/game/take.ts";
+import { bent, LAG, led, moveAt, moved, packMoves, packVoice, rateFor, voiceAt, voiceText, withPath } from "../web/src/game/take.ts";
 import { rude } from "../web/src/game/safe.ts";
 import { COMMENTS, TOPICS } from "../web/src/game/card.ts";
 import { talent } from "../web/src/game/people.ts";
@@ -121,6 +121,11 @@ test("a card is rebuilt from what is allowed", () => {
   expect(k.songs).toEqual(c.songs);
   expect(k.cast).toEqual(c.cast);
   expect(k.posts).toEqual(c.posts);
+  // Finger paths of a band come through as they are, and anything else in them does not
+  const withBand = (band: unknown) => cleanCard({ ...c, songs: [{ ...c.songs[0], band }], posts: [] })!.songs[0]!.band;
+  expect(withBand(["4aazz", "", "", "400"])).toEqual(["4aazz", "", "", "400"]);
+  expect(JSON.stringify(withBand(["4<b>", "x".repeat(999), 7, { a: 1 }]) ?? [])).not.toMatch(/<|x{401}|7|a/);
+  expect((withBand(Array(50).fill("400")) ?? []).length).toBeLessThanOrEqual(6);
   expect(cleanCard({ ...c, name: "Sh1t" })).toBeUndefined();
   expect(cleanCard({ ...c, cast: [{ id: 1, name: "f u c k" }] })).toBeUndefined();
   expect(cleanCard({ ...c, gid: "../x" })).toBeUndefined();
@@ -183,4 +188,25 @@ test("ready-made comments are clean, different, and all in a topic", () => {
   expect(new Set(COMMENTS).size).toBe(COMMENTS.length);
   for (const c of COMMENTS) for (const w of c.split(" ")) if (!["got", "hard"].includes(w)) expect(rude(w), c).toBe(false);
   for (let i = 0; i < COMMENTS.length; i++) expect(TOPICS.some((t) => i >= t.from && i < t.to), `${i}`).toBe(true);
+});
+test("a whole band follows a finger, and one of them can have a path on top", () => {
+  const list = (f: (i: number) => [number, number] | undefined) => packMoves(Array.from({ length: 144 }, (_, i) => f(i)), 4);
+  const all = list((i) => [Math.sin(i / 9), 0.4]);
+  const own = list((i) => (i < 60 ? [-0.9, -0.9] : undefined));
+  const band = withPath(withPath(undefined, -1, all), 2, own);
+  expect(band).toEqual([all, "", "", own]);
+  // Each trails the one before, by the same path
+  const p = led({ band }, 4, 10);
+  expect(p[1]!.x).toBeCloseTo(led({ band }, 4, 10 - LAG)[0]!.x, 6);
+  expect(p[3]!.x).toBeCloseTo(led({ band }, 4, 10 - 3 * LAG)[0]!.x, 6);
+  // The one with a path of their own follows that, then goes back to the others without a jump
+  expect(p[2]!.y).toBeLessThan(-0.85);
+  expect(led({ band }, 4, 20)[2]!.y).toBeCloseTo(0.4, 1);
+  let last = led({ band }, 4, 12)[2]!;
+  for (let b = 12; b < 20; b += 1 / 24) { const q = led({ band }, 4, b)[2]!; expect(Math.hypot(q.x - last.x, q.y - last.y)).toBeLessThan(0.14); last = q; }
+  // A new path for everyone starts over. Without one, only the chosen person moves. An old recording leads the first one alone.
+  expect(withPath(band, -1, own)).toEqual([own]);
+  expect(led({ band: withPath(undefined, 1, own) }, 3, 5).map((q) => !!q)).toEqual([false, true, false]);
+  expect(led({ take: own }, 4, 5)).toHaveLength(1);
+  expect(led({}, 4, 5)).toEqual([]);
 });

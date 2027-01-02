@@ -49,7 +49,7 @@ export function ShowPage({ region }: { region?: number }) {
   }
   if (state === "on") {
     return (
-      <Page title={`Live in ${cityOf(r, s.week)}`} tall stage={<Performance a={a} song={{ id: song.id, beat: song.beat, who: song.who, ready: 1, dance: song.dance, take: song.take, voice: song.voice }} where={venue.where} what="show" crowd={venue.crowd} heat={0.4 + Math.min(0.6, hits / full)} player={p} onEnd={end} />} foot={<Btn onClick={end}>End the show</Btn>}>
+      <Page title={`Live in ${cityOf(r, s.week)}`} tall stage={<Performance a={a} song={{ id: song.id, beat: song.beat, who: song.who, ready: 1, dance: song.dance, take: song.take, voice: song.voice, band: song.band }} where={venue.where} what="show" crowd={venue.crowd} heat={0.4 + Math.min(0.6, hits / full)} player={p} onEnd={end} />} foot={<Btn onClick={end}>End the show</Btn>}>
         <button type="button" className={`cheer ${hot ? "hit" : ""}`} onPointerDown={cheer}>Clap!</button>
         <p className="soft">Tap with the beat. The crowd gets louder.</p>
         <span className="bar" role="img" aria-label={`Crowd ${Math.min(5, Math.floor(hits / 4))} of 5`}><i className={`w${Math.min(5, Math.floor(hits / 4))}`} /></span>

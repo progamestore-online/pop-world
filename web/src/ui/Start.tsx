@@ -43,7 +43,7 @@ export function NewAct({ back: leave }: { back?: () => void }) {
   return (
     <Page title="What kind of artist are you?" back={leave}>
       <p>This profile is one artist. You can make another one later.</p>
-      <div className="tiles">
+      <div className="tiles starts">
         {ORDER.map((k) => (
           <button type="button" key={k} className="tile" onClick={() => setStyle(k)}>
             <StylePic k={k} />
@@ -108,7 +108,7 @@ function StylePic({ k }: { k: Style }) {
 const PLAYS: Record<Role, string> = { dance: "Dancing", mic: "Singing", guitar: "Guitar", bass: "Bass", keys: "Keys", drums: "Drums" };
 
 /** A name is picked and never typed, so nobody's real name can end up in the world. */
-export function NamePage() {
+export function NamePage({ undo }: { undo?: () => void }) {
   const { a, s, change, go, back } = useGame();
   const one = alone(a);
   const [roll, setRoll] = useState(0);
@@ -120,7 +120,7 @@ export function NamePage() {
     if (first) go({ k: "dress" }); else back();
   };
   return (
-    <Page title={one ? "Pick your stage name" : a.style === "band" ? "Pick a name for the band" : "Pick a name for the group"} back={first ? undefined : back} stage={<Picture a={a} where="room" live label="Your artist" />} foot={<Go onClick={save} disabled={!name}>{name ? `We are ${name}`.replace("We are", one ? "I am" : "We are") : "Pick a name"}</Go>}>
+    <Page title={one ? "Pick your stage name" : a.style === "band" ? "Pick a name for the band" : "Pick a name for the group"} back={first ? undo : back} stage={<Picture a={a} where="room" live label="Your artist" />} foot={<Go onClick={save} disabled={!name}>{name ? `We are ${name}`.replace("We are", one ? "I am" : "We are") : "Pick a name"}</Go>}>
       <div className="chips names">{[...(a.name && !ideas.includes(a.name) ? [a.name] : []), ...ideas].map((x) => <button type="button" key={x} className={`chip ${x === name ? "on" : ""}`} aria-pressed={x === name} onClick={() => setName(x)}>{x}</button>)}</div>
       <Btn kind="small" onClick={() => setRoll(roll + 1)}>More names</Btn>
       {!one && <p className="soft">With {a.cast.map((m) => m.name).join(", ")}.</p>}

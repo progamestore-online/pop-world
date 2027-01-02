@@ -82,7 +82,7 @@ export function World() {
   );
 }
 
-export function Settings() {
+export function Settings({ another }: { another: () => void }) {
   const { shelf, s, a, go, enter, remove, clear } = useGame();
   const [bin, setBin] = useState("");
   const more = shelf.list.filter((x) => x.act.gid !== a.gid);
@@ -94,7 +94,7 @@ export function Settings() {
       <h2>Your artists</h2>
       <p>You are one artist at a time. Each one has a separate profile, with its own fans and songs.</p>
       <div>{more.map((x) => <button type="button" key={x.act.gid} className="li" onClick={() => enter(x.act.gid)}><Face id={x.act.cast[0]!.id} fit={x.act.fits[0]} pal={x.act.pal} size={46} /><span className="grow"><b>{x.act.name || "New artist"}</b><small>{STYLES[x.act.style].name}, {short(fansOf(x.act))} fans</small></span><span className="end">Switch</span></button>)}</div>
-      {shelf.list.length < MOST_ARTISTS ? <Btn kind="small" onClick={() => enter("")}>Start another artist</Btn> : <p className="soft">{MOST_ARTISTS} artists is the most you can have.</p>}
+      {shelf.list.length < MOST_ARTISTS ? <Btn kind="small" onClick={another}>Start another artist</Btn> : <p className="soft">{MOST_ARTISTS} artists is the most you can have.</p>}
       {s.awards.length > 0 && <><h2>Awards</h2><div>{s.awards.slice(0, 8).map((w) => <div key={`${w.w}${w.prize}`} className="li"><Icon n="star" fill /><span className="grow"><b>{w.prize}</b><small>{w.name}, week {w.w}</small></span></div>)}</div></>}
       <h2>Goals</h2>
       <div>{GOALS.map((g) => <div key={g.id} className="li"><Icon n={s.goals.includes(g.id) ? "star" : "flag"} fill={s.goals.includes(g.id)} /><span className={`grow ${s.goals.includes(g.id) ? "good" : ""}`}>{g.text}</span><span className="end">{s.goals.includes(g.id) ? "Done" : `+${short(g.gift)} fans`}</span></div>)}</div>

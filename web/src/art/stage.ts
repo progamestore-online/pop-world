@@ -19,8 +19,10 @@ export type Show = {
   head?: number;
   /** A line-up for each eight beats, when somebody made up a dance for them. */
   forms?: number[];
-  /** The first one in the cast follows a finger. */
-  finger?: Point;
+  /** Who follows a finger and where it is, by place in `cast`. */
+  led?: (Point | undefined)[];
+  /** Who is being led right now, shown with a ring of light on the floor. */
+  ring?: number[];
 };
 /** Points to a metre: a person is about 660 points tall. */
 export const METRE = 400;
@@ -118,11 +120,11 @@ export function perform(x: C2, o: Show, w: number, h: number, dpr: number, t: nu
     if (o.where === "arena") { x.globalAlpha = 0.75 + 0.25 * Math.max(0, 1 - (b % 1) * 2); label(x, o.name, w / 2, h * 0.04 + f * 0.13, Math.min(w * 0.7, f * 1.6), f * 0.15); x.globalAlpha = 1; } else label(x, o.name, w / 2, f * 0.1 + h * 0.012, w * 0.7, f * 0.1);
   }
   const at = spots(o.roles, b, o.forms);
-  const f = o.finger;
-  // The one who follows the finger also walks a little that way
-  if (f && o.roles[0] !== "drums" && o.roles[0] !== "keys") at[0] = [at[0]![0] + f.x * f.on * 70, at[0]![1]];
+  // Whoever follows a finger also walks a little that way
+  const walks = (i: number) => o.roles[i] !== "drums" && o.roles[i] !== "keys";
+  at.forEach((p, i) => { const f = o.led?.[i]; if (f && walks(i)) at[i] = [p[0] + f.x * f.on * 70, p[1]]; });
   const deep = Math.max(...at.map((p) => p[1]));
-  const half = Math.max(...spots(o.roles, b, o.forms).map((p) => Math.abs(p[0]))) + (o.roles.length === 1 ? 210 : 175);
+  const half = Math.max(...spots(o.roles, b, o.forms).map((p) => Math.abs(p[0]))) + (o.roles.length === 1 ? 210 : 175) + (o.led && o.led.length > 1 ? 50 : 0);
   const packed = o.fans > 0;
   let base = h * (packed ? 0.88 : 0.94);
   const s = Math.min(w / (half * 2), (base - h * (0.1 + (o.head ?? 0) * 0.8)) / (745 + deep * 0.3));
@@ -146,6 +148,7 @@ export function perform(x: C2, o: Show, w: number, h: number, dpr: number, t: nu
     x.fillStyle = "rgba(255,251,234,0.5)"; x.beginPath(); x.ellipse(px, py, 165 * k, 42 * k, 0, 0, 7); x.fill();
   }
   if (!castReady()) return waiting(x, w, h);
+  for (const { i, k, px, py } of place) if (o.ring?.includes(i)) { x.strokeStyle = "#ffc53d"; x.lineWidth = Math.max(2, 9 * k); x.beginPath(); x.ellipse(px, py, 120 * k, 31 * k, 0, 0, 7); x.stroke(); }
   const figure = ({ i, k, px, py, z }: (typeof place)[number]): Figure => {
     puff(x, px, py, 84 * k, 17 * k, "#24123a", 0.42);
     const [d, role] = [o.cast[i]!, o.roles[i]!];
@@ -162,7 +165,8 @@ export function perform(x: C2, o: Show, w: number, h: number, dpr: number, t: nu
       if (sing && o.cast.length > 1) pose = blend(pose, singing(d.id, b, 0.9, t), 0.45);
       if (o.cast.length > 1) { const long = o.forms ? 8 : 16; if (b > long && b % long < 3) { const p = spots(o.roles, b + 0.12, o.forms)[i]!; const q = at[i]!; pose = travel(pose, (p[0] - q[0]) * 14, (p[1] - q[1]) * 14, t, d.id); } }
     }
-    if (f && i === 0 && f.on > 0.01) pose = role === "dance" || role === "mic" ? travel(blend(pose, puppet(f, b), Math.min(1, f.on)), f.vx * 60 * f.on, 0, t, d.id) : swayed(pose, f);
+    const f = o.led?.[i];
+    if (f && f.on > 0.01) pose = role === "dance" || role === "mic" ? travel(blend(pose, puppet(f, b), Math.min(1, f.on)), f.vx * 60 * f.on, 0, t, d.id) : swayed(pose, f);
     void z;
     return { d, x: px, y: py, s: METRE * k, pose, sure: b > 0.5, mood: sing ? (beat % 1 < 0.7 ? "sing" : "smile") : blinks(t, i) ? "blink" : beat % 16 > 14 ? "joy" : "smile", prop: role === "guitar" || role === "bass" ? role : undefined, propC: woodOf(role) };
   };

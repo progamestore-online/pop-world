@@ -7,14 +7,14 @@ import type { Card } from "../game/card.ts";
 import { PALS } from "../game/clothes.ts";
 import { dice, singer, talent } from "../game/people.ts";
 import { type Act, type Dance, partsOf } from "../game/state.ts";
-import { moveAt, type Point, rateFor } from "../game/take.ts";
+import { LAG, led, over as onTop, type Paths, type Point, rateFor } from "../game/take.ts";
 import { Canvas } from "./Canvas.tsx";
 import { peopleOf } from "./bits.tsx";
 
 type Who = Pick<Card, "cast" | "fits" | "roles" | "pal" | "name"> | Pick<Act, "cast" | "fits" | "roles" | "pal" | "name">;
-export type Tune = { id: string; beat: BeatId; who: number[][]; ready?: number; voiceless?: boolean; dry?: boolean; dance?: Dance; take?: string; voice?: string };
+export type Tune = { id: string; beat: BeatId; who: number[][]; ready?: number; voiceless?: boolean; dry?: boolean; dance?: Dance; voice?: string } & Paths;
 /** A finger on the picture while recording: where it is from -1 to 1, what it controls, and everything it did so far. */
-export type Finger = { x: number; y: number; down: boolean; mode: "moves" | "song"; list: ([number, number] | undefined)[] };
+export type Finger = { x: number; y: number; down: boolean; mode: "moves" | "song"; /** Who it leads, by place in the act, or -1 for everyone. */ who: number; list: ([number, number] | undefined)[] };
 /** Which of the four parts of a dance belongs to each eight beats. */
 export function danceOver(what: What, song = ""): number[] {
   const all = sections(what, song);
@@ -40,6 +40,8 @@ export function Performance({ a, song, where, what = "show", crowd = 0, heat = 0
     if (player) player.current = me;
     const timer = window.setInterval(() => {
       const b = me.beat();
+      // Also between pictures, so a slow phone records the same path as a fast one
+      if (finger) note(finger.current, b);
       const l = song.voiceless ? undefined : lineAt(what, b, song.id);
       const next = { line: l?.line ?? -1, word: l ? wordAt(track(song.id), l.line, l.at) : -1 };
       setNow((o) => (o.line === next.line && o.word === next.word ? o : next));
@@ -58,7 +60,14 @@ export function Performance({ a, song, where, what = "show", crowd = 0, heat = 0
   const over = song.dance ? danceOver(what, song.id) : undefined;
   const moves = over && song.dance ? over.map((i) => song.dance!.m[i]!) : own;
   const forms = over && song.dance ? over.map((i) => song.dance!.f[i]!) : undefined;
+  const note = (f: Finger, b: number) => {
+    if (f.mode !== "moves" || b < 0) return;
+    const i = Math.floor(b * rateFor(lengthOf(what, song.id)));
+    while (f.list.length < i) f.list.push(f.list.at(-1));
+    f.list[i] = f.down ? [f.x, f.y] : undefined;
+  };
   const soft = useRef<Point & { t: number }>({ x: 0, y: 0, vx: 0, x2: 0, y2: 0, on: 0, t: 0 });
+  const past = useRef<{ b: number; p: Point }[]>([]);
   /** The singer trails the finger a little, so a quick jab still looks like a person moving. */
   const chase = (f: Finger, t: number): Point => {
     const s = soft.current;
@@ -75,14 +84,19 @@ export function Performance({ a, song, where, what = "show", crowd = 0, heat = 0
         const b = p.current?.beat() ?? 0;
         const l = lineAt(what, b, song.id);
         const f = finger?.current;
-        let point: Point | undefined;
+        const n = a.cast.length;
+        let points: (Point | undefined)[] = [];
         if (f?.mode === "moves") {
-          const i = Math.floor(Math.max(0, b) * rateFor(lengthOf(what, song.id)));
-          if (b >= 0) { while (f.list.length < i) f.list.push(f.list.at(-1)); f.list[i] = f.down ? [f.x, f.y] : undefined; }
-          point = chase(f, t);
+          note(f, b);
+          const p = chase(f, t);
+          const old = past.current;
+          old.unshift({ b, p });
+          if (old.length > 240) old.length = 240;
+          // Everyone trails the one before by a moment. One person alone goes on top of what is there already.
+          points = f.who < 0 ? Array.from({ length: n }, (_, j) => (old.find((q) => q.b <= b - j * LAG) ?? old.at(-1)!).p) : led({ band: song.band?.map((q, j) => (j === f.who + 1 ? "" : q)) ?? [""] }, n, b).map((q, j) => (j === f.who ? onTop(q, p) : q));
         } else if (f) p.current?.touch(f.down && f.y > 0.15, f.down ? Math.max(0, f.x * 0.5 + 0.5) * 9 : 0);
-        else if (song.take) point = moveAt(song.take, b);
-        perform(x, { cast: cast.current.list, roles: a.roles, c1: pal.c1, c2: pal.c3, name: a.name, where, seed: a.cast[0]!.id % 97, fans: crowd, moves, sings: l ? parts[l.line] ?? [0] : [], heat: l?.chorus ? heat : heat * 0.4, ...(forms ? { forms } : {}), ...(point ? { finger: point } : {}) }, w, h, dpr, t, b);
+        else points = led(song, n, b);
+        perform(x, { cast: cast.current.list, roles: a.roles, c1: pal.c1, c2: pal.c3, name: a.name, where, seed: a.cast[0]!.id % 97, fans: crowd, moves, sings: l ? parts[l.line] ?? [0] : [], heat: l?.chorus ? heat : heat * 0.4, ...(forms ? { forms } : {}), led: points, ...(f?.mode === "moves" && n > 1 ? { ring: f.who < 0 ? a.cast.map((_, j) => j) : [f.who] } : {}) }, w, h, dpr, t, b);
       }} />
       {text.length > 0 && <div className="words" aria-hidden="true"><p>{text.map((w, i) => <i key={i} className={i <= now.word ? "on" : ""}>{w} </i>)}</p></div>}
     </>

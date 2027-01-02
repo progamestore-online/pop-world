@@ -7,7 +7,7 @@ import type { Fit } from "../art/look.ts";
 import type { Role } from "../art/stage.ts";
 import type { BeatId } from "../audio/beats.ts";
 
-export type CardSong = { id: string; beat: BeatId; q: number; now: number; total: number; peak: number; who: number[][]; mix: boolean; video: number; title?: string; dance?: Dance; take?: string; voice?: string };
+export type CardSong = { id: string; beat: BeatId; q: number; now: number; total: number; peak: number; who: number[][]; mix: boolean; video: number; title?: string; dance?: Dance; take?: string; voice?: string; band?: string[] };
 export type Card = { gid: string; name: string; style: Style; company?: string; cast: Member[]; roles: Role[]; fits: Fit[]; pal: number; fans: number; hearts: number; at: number; spread: number[]; /** Other players' artists who follow this one. */ followers: number; likes?: Record<string, number>; talks?: Record<string, number>; npc?: boolean; mine?: boolean; songs: CardSong[]; posts: Post[] };
 export const cardOf = (a: Act): Card => ({ gid: a.gid, name: a.name, style: a.style, cast: a.cast, roles: a.roles, fits: a.fits, pal: a.pal, fans: Math.round(a.fans.reduce((x, y) => x + y, 0)), hearts: 0, followers: 0, at: 0, mine: true, spread: spreadOf(a.fans), songs: a.songs.slice(0, 6).map(({ id, beat, q, now, total, peak, who, mix, video, dance, take, voice }) => ({ id, beat, q, now, total, peak, who, mix, video, ...(dance ? { dance } : {}), ...(take ? { take } : {}), ...(voice ? { voice } : {}) })), posts: a.posts.slice(0, 20) });
 
@@ -24,6 +24,8 @@ export const isSong = (v: unknown) => typeof v === "string" && (SONG_IDS.include
 const beatFor = (id: string, v: unknown) => { const m = mixOf(id); const b = one(v, BEAT_IDS, "dance"); const own = m && FAMILIES[familyOf(m)].beats; return own && !own.includes(b) ? own[0]! : b; };
 /** A finger's path, as letters and numbers and nothing else. */
 const path = (v: unknown, k: "take" | "voice") => (typeof v === "string" && v.length <= 400 && /^[0-9a-z]+$/.test(v) ? { [k]: v } : {});
+/** Paths for a whole band: everyone first, then one for each of up to five. */
+const paths = (v: unknown) => { const b = list(v, 6).map((x) => path(x, "take").take ?? ""); return b.some(Boolean) ? { band: b } : {}; };
 const dance = (v: unknown): { dance?: Dance } => { const d = obj(v); return Array.isArray(d.m) && Array.isArray(d.f) ? { dance: { by: num(d.by, 0, 5), m: [0, 1, 2, 3].map((i) => num((d.m as unknown[])[i], 0, 13)), f: [0, 1, 2, 3].map((i) => num((d.f as unknown[])[i], 0, 5)) } } : {}; };
 export function cleanFit(v: unknown): Fit {
   const f = obj(v);
@@ -43,8 +45,8 @@ export function cleanCard(v: unknown): Omit<Card, "company" | "hearts" | "at" | 
   return {
     gid, name: name.name, style, cast: cast as Member[], roles: Array.from({ length: n }, (_, i) => one(list(c.roles, 5)[i], ROLES, "dance")), fits: Array.from({ length: n }, (_, i) => cleanFit(list(c.fits, 5)[i])), pal: num(c.pal, 0, 7), fans: num(c.fans, 0, 2_000_000_000),
     spread: Array.from({ length: 8 }, (_, i) => num(list(c.spread, 8)[i], 0, 100, 12)),
-    songs: list(c.songs, 6).map(obj).filter((s) => isSong(s.id)).map((s) => ({ id: String(s.id), beat: beatFor(String(s.id), s.beat), q: num(s.q, 0, 100), now: num(s.now, 0, 50_000_000), total: num(s.total, 0, 2_000_000_000), peak: num(s.peak, 1, 99, 99), who: who(s.who), mix: s.mix === true, video: num(s.video, 0, 3), ...dance(s.dance), ...path(s.take, "take"), ...path(s.voice, "voice") })),
-    posts: list(c.posts, 20).map(obj).map((p) => ({ n: num(p.n, 1, 99999), k: one(p.k, KINDS, "video"), s: isSong(p.s) ? String(p.s) : "", r: num(p.r, 0, 7), w: num(p.w, 1, 99999), t: num(p.t, 0, 99999), ...(typeof p.o === "string" && /^[a-z0-9-]{3,40}$/.test(p.o) ? { o: p.o } : {}), ...(p.b ? { b: one(p.b, BEAT_IDS, "dance") } : {}), ...path(p.take, "take"), ...path(p.voice, "voice") })),
+    songs: list(c.songs, 6).map(obj).filter((s) => isSong(s.id)).map((s) => ({ id: String(s.id), beat: beatFor(String(s.id), s.beat), q: num(s.q, 0, 100), now: num(s.now, 0, 50_000_000), total: num(s.total, 0, 2_000_000_000), peak: num(s.peak, 1, 99, 99), who: who(s.who), mix: s.mix === true, video: num(s.video, 0, 3), ...dance(s.dance), ...path(s.take, "take"), ...path(s.voice, "voice"), ...paths(s.band) })),
+    posts: list(c.posts, 20).map(obj).map((p) => ({ n: num(p.n, 1, 99999), k: one(p.k, KINDS, "video"), s: isSong(p.s) ? String(p.s) : "", r: num(p.r, 0, 7), w: num(p.w, 1, 99999), t: num(p.t, 0, 99999), ...(typeof p.o === "string" && /^[a-z0-9-]{3,40}$/.test(p.o) ? { o: p.o } : {}), ...(p.b ? { b: one(p.b, BEAT_IDS, "dance") } : {}), ...path(p.take, "take"), ...path(p.voice, "voice"), ...paths(p.band) })),
   };
 }
 /** The only things anyone can say to each other. New ones go at the end of the list, because posts keep the number. */

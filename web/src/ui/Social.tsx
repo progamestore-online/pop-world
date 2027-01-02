@@ -34,7 +34,7 @@ export function caption(c: Card, p: Post, card: (g: string) => Card | undefined)
     case "studio": return "In the studio";
     case "hello": return "Hello, world!";
     case "award": return "We won an award!";
-    case "clip": return p.take ? "Watch my moves" : p.voice ? "My way of singing it" : `A little bit of ${t}`;
+    case "clip": return p.band ? "Watch our moves" : p.take ? "Watch my moves" : p.voice ? "My way of singing it" : `A little bit of ${t}`;
     case "fans": return `With fans in ${cityOf(p.r, p.w + p.n)}`;
     case "cover": { const o = original(p, card); return o.by ? `Cover of ${o.title} by ${o.by.name}` : `Cover of ${o.title}`; }
   }
@@ -49,7 +49,7 @@ function tuneOf(c: Card, p: Post): Tune | undefined {
   const id = p.s || x?.id;
   if (!id) return undefined;
   const who = p.k === "cover" || !x?.who.length ? bestParts(c) : x.who;
-  return { id, beat: (p.b ?? x?.beat ?? track(id).beats[0]!) as BeatId, who, ready: 1, voiceless: !!c.npc, dance: x?.dance, take: p.take, voice: p.voice };
+  return { id, beat: (p.b ?? x?.beat ?? track(id).beats[0]!) as BeatId, who, ready: 1, voiceless: !!c.npc, dance: x?.dance, take: p.take, voice: p.voice, band: p.band ?? (p.k === "video" ? x?.band : undefined) };
 }
 /** Two fans say cheese with the artist. They are made up, like everyone here. */
 function withFans(c: Card, p: Post): Card {

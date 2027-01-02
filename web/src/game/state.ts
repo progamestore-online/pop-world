@@ -20,11 +20,11 @@ export const STYLES: Record<Style, { name: string; line: string; solo: boolean }
 export type Member = { id: number; name: string };
 /** What the group dances to a song: whose steps, and a move and a line-up for each quarter of it. */
 export type Dance = { by: number; m: number[]; f: number[] };
-export type Song = { id: string; beat: BeatId; q: number; week: number; now: number; total: number; peak: number; place: number; who: number[][]; mix: boolean; video: number; dance?: Dance; take?: string; voice?: string };
-/** `o` is the artist whose song a cover is of. `take` is how a finger moved the singer, `voice` how it bent the notes. */
-export type Post = { n: number; k: PostKind; s: string; r: number; w: number; /** The day it was posted. */ t?: number; o?: string; b?: BeatId; take?: string; voice?: string };
+export type Song = { id: string; beat: BeatId; q: number; week: number; now: number; total: number; peak: number; place: number; who: number[][]; mix: boolean; video: number; dance?: Dance; take?: string; voice?: string; band?: string[] };
+/** `o` is the artist whose song a cover is of. `take` is how a finger moved the singer, `voice` how it bent the notes, and `band` how it led everyone or each one in a band. */
+export type Post = { n: number; k: PostKind; s: string; r: number; w: number; /** The day it was posted. */ t?: number; o?: string; b?: BeatId; take?: string; voice?: string; band?: string[] };
 export type PostKind = "video" | "show" | "practice" | "studio" | "hello" | "award" | "cover" | "fans" | "clip";
-export type Draft = { id: string; beat: BeatId; who: number[][]; mix: boolean; q?: number; dance?: Dance; take?: string; voice?: string };
+export type Draft = { id: string; beat: BeatId; who: number[][]; mix: boolean; q?: number; dance?: Dance; take?: string; voice?: string; band?: string[] };
 export type Act = {
   gid: string; name: string; style: Style; cast: Member[]; roles: Role[]; fits: Fit[]; pal: number; fans: number[]; songs: Song[]; posts: Post[]; draft?: Draft;
   /** From 0 to 3, better with each good practice. */
@@ -139,7 +139,7 @@ export function release(s: Save, a: Act, video: number): Launch {
   const lost = poor ? Math.round(before * 0.03) : 0;
   a.fans = a.fans.map((f, r) => Math.max(0, f + gained[r]! - (poor ? f * 0.03 : 0)));
   const first = !a.songs.length;
-  const song: Song = { id: d.id, beat: d.beat, q, week: s.week, now: plays, total: plays, peak: 99, place: 99, who: d.who, mix: d.mix, video, ...(d.dance ? { dance: d.dance } : {}), ...(d.take ? { take: d.take } : {}), ...(d.voice ? { voice: d.voice } : {}) };
+  const song: Song = { id: d.id, beat: d.beat, q, week: s.week, now: plays, total: plays, peak: 99, place: 99, who: d.who, mix: d.mix, video, ...(d.dance ? { dance: d.dance } : {}), ...(d.take ? { take: d.take } : {}), ...(d.voice ? { voice: d.voice } : {}), ...(d.band ? { band: d.band } : {}) };
   a.songs.unshift(song);
   a.out = s.week;
   a.ready = Math.max(0, a.ready - 1);
@@ -153,12 +153,12 @@ export function post(a: Act, p: Omit<Post, "n">): Post { const x = { n: ++a.seq,
 export const POSTS_A_WEEK = 3;
 export const postsLeft = (s: Save) => (s.act.wall?.w === s.week ? Math.max(0, POSTS_A_WEEK - s.act.wall.n) : POSTS_A_WEEK);
 /** Put a clip, a cover or a picture with fans on the wall. Every post brings a few new fans. */
-export function share(s: Save, p: { k: "clip" | "cover" | "fans"; s: string; r: number; o?: string; b?: BeatId; take?: string; voice?: string }): number {
+export function share(s: Save, p: { k: "clip" | "cover" | "fans"; s: string; r: number; o?: string; b?: BeatId; take?: string; voice?: string; band?: string[] }): number {
   const a = s.act;
   if (!postsLeft(s)) return 0;
   a.wall = a.wall?.w === s.week ? { w: s.week, n: a.wall.n + 1 } : { w: s.week, n: 1 };
   post(a, { ...p, w: s.week });
-  const won = Math.round((p.k === "cover" ? 90 : 60) + 1.1 * fansOf(a) ** 0.62 * (p.take || p.voice ? 1.4 : 1));
+  const won = Math.round((p.k === "cover" ? 90 : 60) + 1.1 * fansOf(a) ** 0.62 * (p.take || p.voice || p.band ? 1.4 : 1));
   a.fans[p.r] = a.fans[p.r]! + won;
   return won;
 }

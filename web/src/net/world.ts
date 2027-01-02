@@ -23,7 +23,7 @@ export async function pull(key: string): Promise<Around | undefined> {
   } catch { return undefined; }
 }
 /** Only the newest posts and songs carry what a finger did, to keep the page quick to load. */
-const light = (c: Card): Card => ({ ...c, songs: c.songs.map((x, i) => (i < 3 ? x : { ...x, take: undefined, voice: undefined })), posts: c.posts.map((x, i) => (i < 8 ? x : { ...x, take: undefined, voice: undefined })) });
+const light = (c: Card): Card => ({ ...c, songs: c.songs.map((x, i) => (i < 3 ? x : { ...x, take: undefined, voice: undefined, band: undefined })), posts: c.posts.map((x, i) => (i < 8 ? x : { ...x, take: undefined, voice: undefined, band: undefined })) });
 /** Every artist on this device goes along each time, because one that is missing counts as deleted. */
 export async function push(key: string, all: Save[]): Promise<boolean> {
   const acts = all.filter((s) => s.act.named).map((s) => ({ ...light(cardOf(s.act)), follows: s.follows }));
