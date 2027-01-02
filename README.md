@@ -1,6 +1,6 @@
 # Pop World
 
-Be a singer or a band. Make songs, record them, follow other artists and climb the charts, for the whole world, a region or a country. One profile is one artist, and there is no money in the game.
+Be a singer or a band. Make songs, covers, clips and videos, and release them whenever you like, as many as you want. Follow other artists and see the charts for the whole world, a region or a country. One profile is one artist.
 
 Play it at [pop-world.progamestore.online](https://pop-world.progamestore.online).
 
@@ -16,7 +16,7 @@ pnpm build
 pnpm exec wrangler dev
 ```
 
-`pnpm test` plays many weeks of the game by itself and checks the rules and the names.
+`pnpm test` plays the game by itself for many days and checks the rules and the names.
 
 ## Where things are
 

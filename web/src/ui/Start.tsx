@@ -21,10 +21,10 @@ export function Who({ make }: { make: () => void }) {
     <Page title="Who are you today?" foot={list.length < MOST_ARTISTS ? <Btn onClick={make}>New artist</Btn> : <p className="soft">That's all {MOST_ARTISTS} profiles. Delete one to start another.</p>}>
       <p>You play one artist at a time.</p>
       <div className="tiles">
-        {list.map(({ act: a, week }) => (
+        {list.map(({ act: a }) => (
           <button type="button" key={a.gid} className="tile" onClick={() => enter(a.gid)}>
             <Face id={a.cast[0]!.id} fit={a.fits[0]} pal={a.pal} size={64} />
-            <span className="grow"><b>{a.name || "No name yet"}</b><small>{STYLES[a.style].name}. Week {week}. {short(fansOf(a))} fans.</small></span>
+            <span className="grow"><b>{a.name || "No name yet"}</b><small>{STYLES[a.style].name}. {short(fansOf(a))} fans.</small></span>
           </button>
         ))}
       </div>
@@ -116,7 +116,7 @@ export function NamePage({ undo }: { undo?: () => void }) {
   const [name, setName] = useState(a.name);
   const first = !a.named;
   const save = () => {
-    change((x) => { const b = x.act; b.name = name; if (!b.named) post(b, { k: "hello", s: "", r: homeOf(b), w: x.week }); b.named = true; });
+    change((x) => { const b = x.act; b.name = name; if (!b.named) post(b, { k: "hello", s: "", r: homeOf(b), w: 1 }); b.named = true; });
     if (first) go({ k: "dress" }); else back();
   };
   return (

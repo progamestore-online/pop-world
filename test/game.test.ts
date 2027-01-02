@@ -8,7 +8,8 @@ import { bent, LAG, led, moveAt, moved, packMoves, packVoice, rateFor, voiceAt, 
 import { rude } from "../web/src/game/safe.ts";
 import { COMMENTS, TOPICS } from "../web/src/game/card.ts";
 import { talent } from "../web/src/game/people.ts";
-import { begin, bestParts, candidate, canRelease, chart, claim, countryOf, demos, fansOf, homeOf, nextStep, nextWeek, part, play, postsLeft, race, rank, record, release, rolesFor, type Save, share, sign, startTour, STOPS, TOURS, type Style, VENUES, VIDEOS } from "../web/src/game/state.ts";
+import { begin, bestParts, candidate, chart, countryOf, demos, fansOf, homeOf, nextStep, part, play, rank, record, release, rolesFor, type Save, settle, share, sign, type Style } from "../web/src/game/state.ts";
+import { today } from "../web/src/game/others.ts";
 function start(style: Style, n: number, seed = 5): Save {
   const ids: number[] = [];
   for (let i = 0; ids.length < n; i++) { const t = candidate(seed, style, ids, i); if (t.sing >= 3 || i > 6) ids.push(t.id); }
@@ -17,73 +18,98 @@ function start(style: Style, n: number, seed = 5): Save {
   return begin(a, seed);
 }
 const n0 = (a: { cast: unknown[] }) => a.cast.length > 1;
-function weeks(s: Save, n: number, drill = true) {
+function make(s: Save, n: number, video = 1) {
   const a = s.act;
-  const log: string[] = [];
-  for (let w = 0; w < n; w++) {
-    if (drill) a.ready = Math.min(3, a.ready + 1);
-    const d = demos(s, a)[0]!;
-    a.draft = { id: d.t.id, beat: d.t.beats[0]!, who: bestParts(a), mix: d.mix, ...(n0(a) ? { dance: idea(w % 6, w) } : {}) };
-    a.draft.q = record(s, a, a.draft).q;
-    const q = a.draft.q;
-    const v = VIDEOS.reduce((b, x, i) => (x.need <= fansOf(a) ? i : b), 0);
-    const r = release(s, a, v);
-    const ven = VENUES.reduce((b, x, i) => (x.need <= fansOf(a) ? i : b), 0);
-    play(s, ven, w % 8, 0.5);
-    claim(s);
-    log.push(`w${s.week} q${q} plays ${r.plays} #${r.place} fans ${fansOf(a)} v${ven}`);
-    nextWeek(s);
-  }
-  return log;
+  const d = demos(s, a)[0]!;
+  a.draft = { id: d.t.id, beat: d.t.beats[0]!, who: bestParts(a), mix: d.mix, ...(n0(a) ? { dance: idea(n % 6, n) } : {}) };
+  a.draft.q = record(s, a, a.draft);
+  return release(s, a, video);
 }
-test("a new act climbs step by step", () => {
+/** Some days of making and playing, one song and one show a day. */
+function days(s: Save, n: number) {
+  for (let i = 0; i < n; i++) { make(s, i); play(s, i % 8, 0.5); s.day = today() - 1; settle(s); }
+}
+test("an artist grows by making things", () => {
   for (const [st, n] of [["star", 1], ["band", 4]] as const) {
     const s = start(st, n);
-    const log = weeks(s, 30);
-    expect(fansOf(s.act)).toBeGreaterThan(100_000);
-    expect(s.goals).toContain("top20");
-    expect(log.length).toBe(30);
+    make(s, 0);
+    const first = fansOf(s.act);
+    expect(first).toBeGreaterThan(300);
+    days(s, 20);
+    expect(fansOf(s.act)).toBeGreaterThan(first * 5);
   }
 });
-test("the steps lead from one to the next, and the first song can come out at once", () => {
+test("the steps lead from one to the next, and then a new song can start at once", () => {
   for (const st of ["star", "group"] as const) {
     const a = sign(st, st === "star" ? [1234] : [1234, 77, 905]);
     const s = begin(a, 3);
     expect(nextStep(s)).toBe("name"); a.named = true; a.name = "Tin Rockets";
     expect(nextStep(s)).toBe("dress"); a.dressed = true;
-    expect(nextStep(s)).toBe("follow"); s.follows = ["npc1", "npc2", "npc3"];
     expect(nextStep(s)).toBe("song");
     a.draft = { id: "skies", beat: "dance", who: bestParts(a), mix: false };
     if (st === "group") { expect(nextStep(s)).toBe("moves"); a.draft.dance = idea(1, 2); }
     expect(nextStep(s)).toBe("record");
-    a.draft.q = record(s, a, a.draft).q;
+    a.draft.q = record(s, a, a.draft);
     expect(nextStep(s)).toBe("release");
-    expect(canRelease(s)).toBe("");
     release(s, a, 0);
-    expect(nextStep(s)).toBe("show");
-    play(s, 0, 0, 1);
-    expect(nextStep(s)).toBe("week");
-    nextWeek(s);
     expect(nextStep(s)).toBe("song");
   }
 });
-test("a weak song costs a few fans and nothing worse", () => {
-  const s = start("star", 1);
+test("everything can be released on the same day, as often as you like, and it all stays", () => {
+  const s = start("group", 3);
   const a = s.act;
-  a.fans = a.fans.map(() => 1000);
-  a.draft = { id: "skies", beat: "dhol", who: [[0], [0], [0]], mix: false, q: 30 };
-  const r = release(s, a, 0);
-  expect(r.lost).toBe(240);
-  expect(fansOf(a)).toBe(7760);
+  let fans = 0;
+  for (let i = 0; i < 40; i++) {
+    make(s, i, i % 4);
+    share(s, { k: "clip", s: a.songs[0]!.id, r: 1 }); share(s, { k: "cover", s: "skies", r: 2, o: "npc3" });
+    share(s, { k: "video", s: a.songs[0]!.id, r: 3, v: i % 4 }); share(s, { k: "fans", s: "", r: 4 }); play(s, i % 8, 1);
+    expect(fansOf(a)).toBeGreaterThan(fans); fans = fansOf(a);
+  }
+  expect(a.songs).toHaveLength(40);
+  expect(a.posts).toHaveLength(240);
+  expect(new Set(a.posts.map((p) => p.n)).size).toBe(240);
+  // The same song twice stands on the chart as two songs
+  const mine = chart(s).filter((r) => r.mine).map((r) => r.key);
+  expect(new Set(mine).size).toBe(mine.length);
+  expect(cleanCard(JSON.parse(JSON.stringify(cardOf(a))))).toBeTruthy();
 });
-test("three posts of your own a week", () => {
+test("days go by and nothing is ever taken away", () => {
   const s = start("star", 1);
-  const n = s.act.posts.length;
-  for (let i = 0; i < 5; i++) share(s, { k: "fans", s: "", r: i });
-  expect(s.act.posts.length).toBe(n + 3);
-  expect(postsLeft(s)).toBe(0);
-  nextWeek(s);
-  expect(postsLeft(s)).toBe(3);
+  for (let i = 0; i < 4; i++) make(s, i);
+  const before = structuredClone(s.act);
+  settle(s);
+  expect(s.act).toEqual(before);
+  s.day = today() - 400; settle(s);
+  expect(fansOf(s.act)).toBeGreaterThanOrEqual(fansOf(before));
+  expect(s.act.songs.map((x) => x.id)).toEqual(before.songs.map((x) => x.id));
+  expect(s.act.posts).toEqual(before.posts);
+  s.act.songs.forEach((x, i) => { expect(x.total).toBeGreaterThanOrEqual(before.songs[i]!.total); expect(x.now).toBeLessThan(before.songs[i]!.now); });
+  expect(s.day).toBe(today());
+});
+test("a save from the version with weeks, tours and races keeps its songs, posts and fans", () => {
+  const s = start("band", 4);
+  days(s, 3);
+  const a = s.act as Save["act"] & Record<string, unknown>;
+  a.songs.forEach((x, i) => { delete x.n; delete x.t; x.week = 3 - i; });
+  a.posts.forEach((p) => { delete p.v; });
+  a.posts.unshift({ n: 901, k: "tour", s: "", r: 1, w: 4, t: 20800, tn: 1, g: [0, 1, 2, 3] }, { n: 902, k: "race", s: a.songs[0]!.id, r: 1, w: 4, t: 20800 }, { n: 903, k: "award", s: "", r: 1, w: 4 }, { n: 904, k: "show", s: a.songs[0]!.id, r: 1, w: 4, c: 2, tn: 1 }, { n: 905, k: "practice", s: "", r: 0, w: 2 });
+  a.seq = 905;
+  Object.assign(a, { ready: 2, out: 4, show: 4, drill: 4, wall: 4, tours: 1, wins: 1, race: { now: 3, was: 2 }, tour: { n: 1, c: [0, 1, 2, 3], at: 2 } });
+  const old = { v: 2, key: "0123456789abcdef0123456789abcdef", now: 0, list: [{ act: a, week: 4, goals: ["top20"], awards: [{ w: 12, prize: "Song of the Year", name: a.name, gid: a.gid }], seen: [], follows: ["npc1"], likes: [], said: {}, hidden: [], roll: 7 }] };
+  const shelf = open(JSON.stringify(old), null, () => "x");
+  const now = shelf.list[0]!;
+  const was = structuredClone(now.act);
+  settle(now); rank(now);
+  expect(now.act.posts).toEqual(was.posts);
+  expect(now.act.fans).toEqual(was.fans);
+  expect(now.act.songs.map((x) => [x.id, x.total])).toEqual(was.songs.map((x) => [x.id, x.total]));
+  expect(now.awards).toHaveLength(1);
+  const c = cleanCard(JSON.parse(JSON.stringify(cardOf(now.act))))!;
+  expect(c.posts.slice(0, 5).map((p) => p.k)).toEqual(["tour", "race", "award", "show", "practice"]);
+  expect(c.posts[0]).toMatchObject({ tn: 1, g: [0, 1, 2, 3] });
+  expect(c).not.toHaveProperty("tour");
+  make(now, 9);
+  expect(now.act.posts[0]!.n).toBeGreaterThan(905);
 });
 test("bands get a player for every part and the best singer gets the microphone", () => {
   for (let k = 0; k < 300; k++) for (const n of [2, 3, 4, 5]) {
@@ -103,7 +129,7 @@ test("everyone at auditions is a grown-up and comes from all over", () => {
 });
 test("the chart is full, ordered, and holds the players' songs", () => {
   const s = start("group", 3);
-  weeks(s, 3);
+  days(s, 3);
   rank(s);
   const c = chart(s, [{ key: "x", gid: "x", act: "Else", title: "T", plays: 9e9, mine: false, spread: [12, 12, 12, 12, 13, 13, 13, 13], home: 0 }]);
   expect(c[0]!.act).toBe("Else");
@@ -115,7 +141,7 @@ test("the chart is full, ordered, and holds the players' songs", () => {
 });
 test("a card is rebuilt from what is allowed", () => {
   const s = start("band", 4);
-  weeks(s, 2);
+  days(s, 2);
   const c = cardOf(s.act);
   const k = cleanCard(JSON.parse(JSON.stringify(c)))!;
   expect(k.songs).toEqual(c.songs);
@@ -141,7 +167,7 @@ test("a country's chart is a part of its region's, and home counts for more", ()
     expect(sum).toBeCloseTo(part(gid, spread, own[0]!, { r }));
     for (const c of own.slice(1)) expect(part(gid, spread, own[0]!, { r, c: own[0]! })).toBeGreaterThan(part(gid, spread, own[0]!, { r, c }));
   });
-  const s = start("star", 1); weeks(s, 6);
+  const s = start("star", 1); days(s, 6);
   COUNTRIES.forEach((k, c) => {
     const list = chart(s, [], { r: k.r, c });
     expect(list.length, k.name).toBeGreaterThan(30);
@@ -150,7 +176,7 @@ test("a country's chart is a part of its region's, and home counts for more", ()
   expect(COUNTRIES[countryOf(s.act)]!.r).toBe(homeOf(s.act));
 });
 test("a company with several acts becomes several artists, and nothing is lost", () => {
-  const acts = (["star", "band", "group"] as const).map((st, i) => { const s = start(st, i + 1, 5 + i); weeks(s, 2 + i); s.act.gid = `act${i}`; return s.act; });
+  const acts = (["star", "band", "group"] as const).map((st, i) => { const s = start(st, i + 1, 5 + i); days(s, 2 + i); s.act.gid = `act${i}`; return s.act; });
   const key = "0123456789abcdef0123456789abcdef";
   const old = { v: 1, key, company: "Mango Records", money: 4000, week: 9, acts, goals: ["top20"], awards: [{ w: 12, prize: "Song of the Year", name: "Tin Rockets", gid: "act1" }], seen: [], liked: ["npc4", "npc9"], said: { "npc4:2": 3 }, hidden: ["bad-act"], roll: 77 };
   const text = JSON.stringify(old);
@@ -158,7 +184,7 @@ test("a company with several acts becomes several artists, and nothing is lost",
   expect(shelf.key).toBe(key);
   expect(shelf.list.map((x) => x.act)).toEqual(acts);
   expect(shelf.list.map((x) => x.awards.length)).toEqual([0, 1, 0]);
-  expect(shelf.list.every((x) => x.week === 9 && x.follows.length === 2 && x.hidden.length === 1)).toBe(true);
+  expect(shelf.list.every((x) => x.follows.length === 2 && x.hidden.length === 1)).toBe(true);
   expect(shelf.list.filter((x) => x.said["npc4:2"]?.[0] === 3)).toHaveLength(1);
   expect(JSON.stringify(old)).toBe(text);
   // Opening it again changes nothing, and a broken save starts clean
@@ -209,73 +235,4 @@ test("a whole band follows a finger, and one of them can have a path on top", ()
   expect(led({ band: withPath(undefined, 1, own) }, 3, 5).map((q) => !!q)).toEqual([false, true, false]);
   expect(led({ take: own }, 4, 5)).toHaveLength(1);
   expect(led({}, 4, 5)).toEqual([]);
-});
-
-test("a world tour is four cities, one a week, and each night is bigger", () => {
-  const s = start("group", 4);
-  const go = [...new Set(COUNTRIES.map((c) => c.r))].slice(2, 6).map((r) => COUNTRIES.findIndex((c) => c.r === r));
-  expect(startTour(s, 1, go)).toBe(false);
-  weeks(s, 1);
-  expect(startTour(s, 1, go.slice(1))).toBe(false);
-  expect(startTour(s, 1, [go[0]!, go[0]!, go[1]!, go[2]!])).toBe(false);
-  expect(startTour(s, 1, [...go.slice(1), 9999])).toBe(false);
-  expect(startTour(s, 1, go)).toBe(true);
-  expect(startTour(s, 2, go)).toBe(false);
-  const won: number[] = [];
-  for (let i = 0; i < STOPS; i++) {
-    expect(s.act.tour!.at).toBe(i);
-    // Everyone else can see where they go next
-    const k = cleanCard(JSON.parse(JSON.stringify(cardOf(s.act))))!;
-    expect(k.tour).toEqual({ n: 1, c: go, at: i });
-    won.push(play(s, 1, COUNTRIES[go[i]!]!.r, 0.5, go[i]!));
-    expect(s.act.posts.find((p) => p.k === "show")).toMatchObject({ c: go[i], tn: 1 });
-    nextWeek(s);
-  }
-  expect(won[3]!).toBeGreaterThan(won[0]! * 1.3);
-  expect(s.act.tour).toBeUndefined();
-  expect(s.act.tours).toBe(1);
-  expect(s.act.posts[0]).toMatchObject({ k: "tour", tn: 1, g: go });
-  expect(claim(s).map((g) => g.id)).toContain("tour");
-  expect(cleanCard(JSON.parse(JSON.stringify(cardOf(s.act))))!.posts).toEqual(cardOf(s.act).posts);
-  const odd = cleanCard({ ...cardOf(s.act), tour: { n: 99, c: [1, "<b>", 3, 999], at: 50 } })!;
-  expect(odd.tour!.n).toBeLessThan(TOURS.length);
-  expect(odd.tour!.c.every((i) => COUNTRIES[i])).toBe(true);
-  expect(JSON.stringify(odd)).not.toContain("<b>");
-  expect(cleanCard({ ...cardOf(s.act), tour: { c: [1] } })!.tour).toBeUndefined();
-});
-
-test("the weekly chart race: everything counts, and a busy week can win", () => {
-  const s = start("group", 4);
-  expect(race(s)).toHaveLength(5);
-  weeks(s, 1);
-  // An old save has no race yet, and gets the same rivals each time it is opened
-  const old = JSON.parse(JSON.stringify(s)) as Save;
-  delete old.act.race; delete old.act.wins; delete old.act.cheer;
-  expect(race(old).map((x) => x.gid)).toEqual(race(old).map((x) => x.gid));
-  expect(race(old)).toHaveLength(5);
-  nextWeek(old);
-  expect(old.act.race!.gids).toHaveLength(4);
-  // Nobody falls back during the week, and the end is never behind what was shown
-  const gids = race(s).map((x) => x.gid).sort();
-  const before = race(s).find((x) => x.mine)!.n;
-  play(s, 1, 0, 1);
-  const now = race(s);
-  expect(now.map((x) => x.gid).sort()).toEqual(gids);
-  expect(now.find((x) => x.mine)!.n).toBeGreaterThan(before);
-  const end = race(s, true);
-  for (const x of now) expect(end.find((y) => y.gid === x.gid)!.n).toBeGreaterThanOrEqual(x.n);
-  // An idle week comes last, and nothing is taken away
-  const idle = start("group", 4); weeks(idle, 1); nextWeek(idle);
-  const f = fansOf(idle.act);
-  const w = nextWeek(idle);
-  expect(w.race!.place).toBeGreaterThan(3);
-  expect(w.race!.gift).toBe(0);
-  expect(fansOf(idle.act)).toBeGreaterThanOrEqual(f * 0.9);
-  // Busy weeks: some are won, not all
-  const busy = start("group", 4);
-  weeks(busy, 20);
-  expect(busy.act.wins ?? 0).toBeGreaterThan(0);
-  expect(busy.act.wins!).toBeLessThan(20);
-  expect(busy.goals).toContain("race");
-  expect(cleanCard(JSON.parse(JSON.stringify(cardOf(busy.act))))!.posts).toEqual(cardOf(busy.act).posts);
 });

@@ -1,22 +1,21 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { attempt, FORMS, idle, MOVES, routine } from "../art/pose.ts";
-import { scene, type Scene } from "../art/scenes.ts";
-import { perform, solo } from "../art/stage.ts";
+import { FORMS, MOVES } from "../art/pose.ts";
+import type { Scene } from "../art/scenes.ts";
+import { perform } from "../art/stage.ts";
 import { type BeatId, BEATS } from "../audio/beats.ts";
 import { blip, lengthOf, play, type Player, stop, track, type Track, type What } from "../audio/music.ts";
 import { FAMILIES, FAMILY_IDS, FAMILY_LINE, familyOf, freshMix, type Mood, MOOD_OF, mixId, mixOf } from "../audio/mix.ts";
 import { MOOD, placeOf, REGIONS } from "../game/atlas.ts";
 import { PALS } from "../game/clothes.ts";
-import { person, singer, talent } from "../game/people.ts";
+import { singer, talent } from "../game/people.ts";
 import { CHOREOGRAPHERS, idea, PARTS } from "../game/dance.ts";
-import { type Act, bestParts, canRelease, type Dance, danceFit, demos, fansOf, type Launch, needsMoves, partsOf, post, record, release, short, solo as alone, taste, titleOf, VIDEOS } from "../game/state.ts";
+import { type Act, bestParts, type Dance, danceFit, demos, fansOf, type Launch, needsMoves, partsOf, record, release, short, solo as alone, taste, titleOf, VIDEOS } from "../game/state.ts";
 import { bent, moved, packMoves, rateFor, type Paths, withPath } from "../game/take.ts";
-import { Btn, Face, Go, Icon, Page, peopleOf, Picture, roomFor } from "./bits.tsx";
+import { Btn, Face, Go, Icon, Page, peopleOf, Picture } from "./bits.tsx";
 import { Canvas } from "./Canvas.tsx";
 import { useGame } from "./game.tsx";
 import { isMix, Mixer } from "./Mixer.tsx";
 import { type Finger, Performance, type Tune } from "./Performance.tsx";
-import { problems } from "../game/drills.ts";
 
 const pace = (t: Track) => (t.bpm >= 116 ? "Fast" : t.bpm >= 98 ? "Medium" : "Slow");
 /** Make a song from parts that fit together, or take one that is ready. Then choose who sings what. */
@@ -50,12 +49,12 @@ export function PickSong() {
   const one = a.cast.length === 1;
   const chosen = (id: string, beat: BeatId) => { quiet(); setSong({ id, beat }); if (one) save(id, beat); else setStep("who"); };
   const best = () => {
-    // The song the most regions want this week, with the beat it was written for
-    const k = list.map(({ t: q, mix: m }) => REGIONS.filter((_, r) => taste(s.week, r) === q.mood).length - (m ? 2 : 0));
+    // The song the most regions want right now, with the beat it was written for
+    const k = list.map(({ t: q, mix: m }) => REGIONS.filter((_, r) => taste(r) === q.mood).length - (m ? 2 : 0));
     const i = k.indexOf(Math.max(...k));
     save(list[i]!.t.id, list[i]!.t.beats[0]!);
   };
-  const love = (mood: Mood) => REGIONS.flatMap((_, r) => (taste(s.week, r) === mood ? [placeOf(r)] : []));
+  const love = (mood: Mood) => REGIONS.flatMap((_, r) => (taste(r) === mood ? [placeOf(r)] : []));
   const loved = (mood: Mood) => { const l = love(mood); return l.length ? `Loved now in ${l.slice(0, 2).join(" and ")}${l.length > 2 ? " and more" : ""}.` : ""; };
   const flip = (part: number, i: number) => setWho(who.map((w, k) => (k !== part ? w : part !== 2 ? [i] : w.includes(i) ? (w.length > 1 ? w.filter((q) => q !== i) : w) : [...w, i].slice(-4))));
   const stage = <Picture a={a} where="booth" live label={a.name} />;
@@ -75,7 +74,7 @@ export function PickSong() {
   }
   if (step === "ready") {
     return (
-      <Page title="Pick a song" back={() => { quiet(); if (PARTS_READY) setStep("kind"); else go({ k: "tabs" }); }} stage={stage} foot={<><Go onClick={() => { quiet(); setSong({ id: t.id, beat: t.beats[0]! }); setStep("beat"); }}>Choose {t.title}</Go><Btn kind="small" onClick={best}>Pick the best for me</Btn></>}>
+      <Page title="Pick a song" back={() => { quiet(); if (PARTS_READY) setStep("kind"); else go({ k: "tabs" }); }} stage={stage} foot={<><Go onClick={() => { quiet(); setSong({ id: t.id, beat: t.beats[0]! }); setStep("beat"); }}>Choose {t.title}</Go><Btn kind="small" onClick={best}>Pick one for me</Btn></>}>
         {list.map(({ t: q, mix: m }, i) => (
           <div key={q.id} className="row">
             <button type="button" className={`tile grow ${i === pick ? "on" : ""}`} aria-pressed={i === pick} onClick={() => setPick(i)}><span className="grow"><b>{q.title}{m ? " (New Mix)" : ""}</b><small>{pace(q)}. {loved(q.mood) || `For people who like ${MOOD[q.mood]}.`}</small></span></button>
@@ -110,7 +109,7 @@ const Listen = ({ on, label, onClick }: { on: boolean; label: string; onClick: (
 
 /** A band needs steps too. A choreographer has the first idea, and every part can be changed. */
 export function Moves() {
-  const { s, a, change, go } = useGame();
+  const { a, change, go } = useGame();
   const [draft] = useState(a.draft);
   const same = CHOREOGRAPHERS.findIndex((c) => c.mood === (draft ? track(draft.id).mood : "sunny"));
   const [by, setBy] = useState(draft?.dance?.by ?? Math.max(0, same));
@@ -138,7 +137,7 @@ export function Moves() {
     );
   }
   return (
-    <Page title={`${c.name}'s dance`} back={() => setMade(undefined)} stage={stage} foot={<><Go onClick={use}>Use this dance</Go><Btn kind="small" onClick={() => { setRoll(roll + 1); setMade(idea(by, roll + 1 + s.week)); }}>Ask for another idea</Btn></>}>
+    <Page title={`${c.name}'s dance`} back={() => setMade(undefined)} stage={stage} foot={<><Go onClick={use}>Use this dance</Go><Btn kind="small" onClick={() => { setRoll(roll + 1); setMade(idea(by, roll + 1 + a.seq)); }}>Ask for another idea</Btn></>}>
       <div className="chips">{PARTS.map((n, i) => <button type="button" key={n} className={`chip ${i === part ? "on" : ""}`} aria-pressed={i === part} onClick={() => setPart(i)}>{n}</button>)}</div>
       <h3>Move</h3>
       <div className="chips">{MOVES.map((m, i) => <button type="button" key={m.name} className={`chip ${shown.m[part] === i ? "on" : ""}`} aria-pressed={shown.m[part] === i} onClick={() => set("m", i)}>{m.name}</button>)}</div>
@@ -224,104 +223,48 @@ export function TakeRoom({ a, title, song: given, where, what, back, done, word,
 /** One recording. It goes straight on to the release. */
 export function Studio() {
   const { s, a, change, go } = useGame();
-  const [got, setGot] = useState<(ReturnType<typeof record> & Taken) | undefined>();
   const [draft] = useState(a.draft);
   if (!draft) return null;
-  const t = track(draft.id);
   const finish = (k: Taken) => {
     const d = { ...draft, take: undefined, voice: undefined, band: undefined, ...k };
-    const r = record(s, a, d);
-    setGot({ ...r, ...k });
+    const q = record(s, a, d);
     stop();
-    blip(r.q >= 60 ? "big" : "good");
-    change((x) => { const b = x.act; if (!b.draft) return; b.draft = { ...b.draft, take: undefined, voice: undefined, band: undefined, q: r.q, ...k }; post(b, { k: "studio", s: draft.id, r: 0, w: x.week }); });
+    blip("good");
+    change((x) => { const b = x.act; if (b.draft) b.draft = { ...b.draft, take: undefined, voice: undefined, band: undefined, q, ...k }; });
+    go({ k: "release" });
   };
-  if (!got) return <TakeRoom a={a} title={titleOf(draft)} song={{ ...draft, ready: a.ready / 3 }} where="booth" what="show" back={() => go({ k: "tabs" })} done={finish} word="Keep this one" />;
-  return (
-    <Page title={grade(got.q)} back={() => go({ k: "tabs" })} stage={<Picture a={a} where="booth" live label={a.name} />} foot={<Go onClick={() => go({ k: "release" })}>Release {t.title}</Go>}>
-      <p className="row"><span className="big">{got.q}</span><span className="soft">out of 100</span></p>{got.notes.map((n) => <p key={n.text} className={n.good ? "good" : "soft"}>{n.text}.</p>)}
-    </Page>
-  );
+  return <TakeRoom a={a} title={titleOf(draft)} song={draft} where="booth" what="show" back={() => go({ k: "tabs" })} done={finish} word="Keep this one" />;
 }
-const grade = (q: number) => (q >= 85 ? "That's a hit!" : q >= 70 ? "What a song!" : q >= 55 ? "A good, happy song" : q >= 45 ? "Not bad at all" : "A bit wobbly");
 
 /** Where to film, one big button, and then the news. */
 export function ReleasePage() {
-  const { s, a, change, go } = useGame();
-  const fans = fansOf(a);
-  const [v, setV] = useState(() => Math.max(...VIDEOS.map((x, i) => (x.need <= fans ? i : 0))));
+  const { a, change, go } = useGame();
+  const [v, setV] = useState(1);
   const [out, setOut] = useState<Launch | undefined>();
   const [draft] = useState(a.draft);
   if (!draft) return null;
-  const wait = out ? "" : canRelease(s);
   const title = titleOf(draft);
   if (!out) {
     return (
-      <Page title="Film the video" back={() => go({ k: "tabs" })} stage={<Picture a={a} where={VIDEOS[v]!.where} live label={`${a.name} at the ${VIDEOS[v]!.name}`} />} foot={<><Go disabled={!!wait} onClick={() => { const r = change((x) => release(x, x.act, v)); setOut(r); blip("big"); }}>Release it!</Go>{wait && <p className="soft">{wait}.</p>}</>}>
+      <Page title="Film the video" back={() => go({ k: "tabs" })} stage={<Picture a={a} where={VIDEOS[v]!.where} live label={`${a.name} at the ${VIDEOS[v]!.name}`} />} foot={<><Go onClick={() => { const r = change((x) => release(x, x.act, v)); setOut(r); blip("big"); }}>Release it!</Go><Btn kind="small" onClick={() => go({ k: "record" })}>Record it again</Btn></>}>
         <p>{title} comes out as soon as you press the button.</p>
-        <div className="tiles">{VIDEOS.map((x, i) => <button type="button" key={x.name} className={`tile ${i === v ? "on" : ""}`} aria-pressed={i === v} disabled={x.need > fans} onClick={() => setV(i)}><span className="grow"><b>{x.name}</b><small>{x.need > fans ? `Opens at ${short(x.need)} fans.` : x.line}</small></span></button>)}</div>
+        <div className="tiles">{VIDEOS.map((x, i) => <button type="button" key={x.name} className={`tile ${i === v ? "on" : ""}`} aria-pressed={i === v} onClick={() => setV(i)}><span className="grow"><b>{x.name}</b><small>{x.line}</small></span></button>)}</div>
       </Page>
     );
   }
   const love = out.loved.map(placeOf);
   const gained = out.gained.reduce((x, y) => x + y, 0);
   return (
-    <Page title={out.place <= 40 ? `Number ${out.place} in the world!` : out.lost ? "People weren't sure about this one" : `${title} is out!`} stage={<Performance a={a} song={{ ...draft, ready: 1 }} where={VIDEOS[v]!.where} heat={0.9} />} foot={<Go onClick={() => go({ k: "tabs" })}>Great!</Go>}>
+    <Page title={out.place <= 40 ? `Number ${out.place} in the world!` : `${title} is out!`} stage={<Performance a={a} song={{ ...draft, ready: 1 }} where={VIDEOS[v]!.where} heat={0.9} />} foot={<><Go onClick={() => go({ k: "tabs" })}>Great!</Go><Btn kind="small" onClick={() => go({ k: "song" })}>Make another song</Btn></>}>
       <div className="facts">
         <div className="fact"><b>{short(out.plays)}</b><small>plays</small></div>
-        <div className="fact"><b>{out.lost ? `-${short(out.lost)}` : `+${short(gained)}`}</b><small>fans</small></div>
+        <div className="fact"><b>+{short(gained)}</b><small>fans</small></div>
         <div className="fact"><b>{out.place <= 100 ? out.place : "100+"}</b><small>world chart</small></div>
       </div>
-      {love.length > 0 && !out.lost && <p>They love it most in {list(love)}.</p>}
-      {danceFit(draft) > 1.1 && !out.lost && <p className="good">The dance suits the song.</p>}
-      {out.lost > 0 && <p>It happens to everyone. More practice will make the next one better.</p>}
+      {love.length > 0 && <p>They love it most in {list(love)}.</p>}
+      {danceFit(draft) > 1.1 && <p className="good">The dance suits the song.</p>}
       <p className="soft">{a.name} now {alone(a) ? "has" : "have"} {short(fansOf(a))} fans. The video is on your wall.</p>
     </Page>
   );
 }
 export const list = (x: string[]) => (x.length < 2 ? x.join("") : `${x.slice(0, -1).join(", ")} and ${x.at(-1)}`);
-
-/** Watch, hear what went wrong, and give a tip. Three times, once a week. */
-export function Practice() {
-  const { s, a, change, go } = useGame();
-  const [n, setN] = useState(0);
-  const [picked, setPicked] = useState(-1);
-  const [good, setGood] = useState(0);
-  const set = useMemo(() => problems(a, s.week), [a.gid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const p = useRef<Player | undefined>(undefined);
-  const id = a.songs[0]?.id ?? a.draft?.id ?? "skies";
-  useEffect(() => { p.current = play(id, track(id).beats[0]!, [singer(talent(a.cast[0]!.id))], [], "full", { voiceless: true, dry: false }); return () => p.current?.stop(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!set.length) return null;
-  const done = n >= set.length;
-  const q = set[Math.min(n, set.length - 1)]!;
-  const tips = q.tips.map((t, i) => ({ t, i })).sort((x, y) => ((x.i * 7 + n * 5 + a.cast[0]!.id) % 3) - ((y.i * 7 + n * 5 + a.cast[0]!.id) % 3));
-  const right = picked === 0;
-  const who = a.cast[q.who]!;
-  const pal = PALS[a.pal]!;
-  const playing = a.style === "band" || a.style === "piano" || a.style === "guitar";
-  const next = () => {
-    if (n + 1 >= set.length) change((x) => { const b = x.act; b.ready = Math.min(3, b.ready + (good >= 3 ? 2 : good ? 1 : 0)); b.drill = x.week; post(b, { k: "practice", s: "", r: 0, w: x.week }); });
-    setN(n + 1); setPicked(-1);
-  };
-  return (
-    <Page title={done ? "Good practice!" : `Tip ${n + 1} of ${set.length}`} back={() => go({ k: "tabs" })} stage={<>
-      <Canvas live label={`${who.name} practising`} draw={(x, w, h, dpr, t) => {
-        const b = Math.max(0, p.current?.beat() ?? t * 2);
-        const steady = right || done;
-        const head = !done && (picked < 0 || right) ? roomFor(h) : 0;
-        if (playing) { const e = steady ? b : b - Math.max(0, Math.sin(b * 0.9)) * 1.6; perform(x, { cast: peopleOf(a), roles: a.roles, c1: pal.c1, c2: pal.c3, name: a.name, where: "hall", seed: 2, fans: 0, moves: [0], sings: [], heat: 0, head }, w, h, dpr, t, Math.max(0, e)); return; }
-        if (done) { perform(x, { cast: peopleOf(a), roles: a.roles, c1: pal.c1, c2: pal.c3, name: a.name, where: "hall", seed: 2, fans: 0, moves: routine(a.cast[0]!.id), sings: [], heat: 0 }, w, h, dpr, t, b); return; }
-        scene(x, "hall", w, h, pal.c1, pal.c3);
-        x.save(); x.translate(0, h * head);
-        solo(x, person(talent(who.id), a.fits[q.who]), w, h * (1 - head), dpr, t, picked >= 0 && !right ? idle(t, 2) : attempt(routine(who.id), b, steady ? 5 : 1, who.id, t).pose, steady ? "joy" : "calm");
-        x.restore();
-      }} />
-      {!done && picked < 0 && <p className="bubble" role="status">{q.says}</p>}
-      {!done && right && <p className="bubble" role="status">{q.thanks}</p>}
-    </>} foot={done ? <Go onClick={() => go(a.draft && a.draft.q === undefined ? { k: needsMoves(a) && !a.draft.dance ? "moves" : "record" } : { k: "tabs" })}>{a.draft && a.draft.q === undefined ? "Go and record" : "Finish"}</Go> : picked >= 0 ? <Go onClick={next}>{n + 1 < set.length ? "Next" : "Finish practice"}</Go> : undefined}>
-      {done ? <p>{good >= 3 ? "Every tip helped. The next recording will sound much better." : good ? "They got better. The next recording will sound better too." : "That was hard. Try other tips next week."}</p>
-        : picked < 0 ? <><p>What do you say to {who.name}?</p>{tips.map(({ t, i }) => <button type="button" key={t} className="tile" onClick={() => { setPicked(i); if (i === 0) setGood(good + 1); blip(i === 0 ? "good" : "soft"); }}><b>{t}</b></button>)}</>
-          : <><p className={right ? "good" : "warn"}>{right ? "That helped!" : "That didn't help."}</p><p>{right ? q.why : `A better tip: “${q.tips[0]}” ${q.why}`}</p></>}
-    </Page>
-  );
-}

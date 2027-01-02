@@ -83,8 +83,6 @@ canvas { display: block; width: 100%; height: 100%; }
 .shot em { display: block; font-style: normal; padding: 7px 4px 8px; text-align: center; }
 .field { width: 100%; min-height: 54px; border-radius: 16px; border: 2px solid var(--ink); background: var(--white); padding: 0 16px; font: 700 20px "Manrope", sans-serif; user-select: text; -webkit-user-select: text; }
 .field.bad { border-color: var(--deep); }
-.bubble { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); top: calc(var(--top) + 64px); max-width: min(86%, 420px); background: var(--white); color: var(--ink); border-radius: 20px; padding: 11px 16px; font-weight: 700; text-align: center; animation: pop 0.25s ease-out; width: max-content; }
-.bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; border: 10px solid transparent; border-top-color: var(--white); border-bottom: 0; transform: translateX(-50%); }
 @keyframes pop { from { transform: translateX(-50%) scale(0.86); opacity: 0; } }
 .meters { display: grid; gap: 7px; }
 .meter { display: grid; grid-template-columns: 94px 1fr; align-items: center; gap: 10px; font-weight: 700; }
@@ -104,16 +102,6 @@ canvas { display: block; width: 100%; height: 100%; }
 .li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .li .n { width: 34px; flex: none; font: 800 21px/1 var(--display); text-align: center; }
 .li.mine { background: var(--sun-soft); border-radius: 14px; border-color: transparent; padding: 8px 6px; margin: 2px -6px; width: calc(100% + 12px); }
-.lanes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.lanes li { display: flex; align-items: center; gap: 9px; padding: 6px; border-radius: 14px; }
-.lanes li.mine { background: var(--sun-soft); }
-.lanes .n { width: 20px; flex: none; font: 800 19px/1 var(--display); text-align: center; }
-.lanes b { display: block; font-weight: 800; font-size: 15px; line-height: 1.25; margin-bottom: 4px; }
-.lanes .end { min-width: 36px; text-align: right; font-weight: 800; }
-.lane { display: block; height: 11px; border-radius: 9px; background: var(--line); overflow: hidden; }
-.lane i { display: block; height: 100%; border-radius: 9px; background: var(--teal); transition: width 1.4s cubic-bezier(0.3, 0.9, 0.4, 1); }
-.lanes .mine .lane i { background: var(--accent); }
-.goal.press { width: 100%; text-align: left; min-height: 46px; } .goal.press b { text-decoration: underline; text-underline-offset: 3px; }
 .end { font-weight: 800; white-space: nowrap; }
 .big { font: 800 44px/1 var(--display); }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -197,7 +185,6 @@ a { color: var(--good); font-weight: 700; }
 .s4 { background: linear-gradient(135deg, #d9467a 50%, #fff0e6 50%); } .s5 { background: linear-gradient(135deg, #2f8f6b 50%, #f7e6bb 50%); } .s6 { background: linear-gradient(135deg, #7d5fd3 50%, #ffe9b8 50%); } .s7 { background: linear-gradient(135deg, #2a2f55 50%, #ff6b57 50%); }
 .said { background: var(--sun-soft); border-radius: 14px 14px 14px 4px; padding: 7px 12px; font-weight: 700; font-size: 15px; }
 .said b { color: var(--deep); margin-left: 4px; }
-.goal { display: flex; align-items: center; gap: 9px; padding: 11px 13px; border-radius: 16px; background: var(--sun-soft); font-weight: 700; }
 .at0 { left: 20%; top: 30%; } .at1 { left: 30%; top: 66%; } .at2 { left: 50%; top: 23%; } .at3 { left: 51%; top: 62%; } .at4 { left: 62%; top: 42%; } .at5 { left: 72.500%; top: 60%; } .at6 { left: 82.500%; top: 34%; } .at7 { left: 88%; top: 80%; }
 .slide { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px; }
 .slide::-webkit-scrollbar { display: none; }
@@ -226,7 +213,6 @@ a { color: var(--good); font-weight: 700; }
 .turn b { display: block; font-weight: 800; line-height: 1.2; }
 .round.flip .icon { transform: scaleX(-1); }
 .round.large { width: 58px; height: 58px; }
-.goal > .btn { flex: none; width: auto; min-height: 44px; font: 800 15px/1.1 "Manrope", sans-serif; }
 .btn.small.go { width: auto; min-height: 44px; padding: 6px 16px; font: 800 15px/1.1 "Manrope", sans-serif; border-radius: 13px; box-shadow: none; }
 .btn.small.go:active { transform: translateY(2px); box-shadow: none; }
 .gap { flex: 0 0 8px; }

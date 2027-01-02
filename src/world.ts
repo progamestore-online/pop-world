@@ -4,7 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import { cleanCard, COMMENTS } from "../web/src/game/card.ts";
 import { NPCS } from "../web/src/game/others.ts";
 
-const MAX_BODY = 160_000;
+const MAX_BODY = 500_000;
 const KEEP = 120 * 86_400_000;
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 type Row = { id: string; cid: string; card: string; at: number; plays: number };

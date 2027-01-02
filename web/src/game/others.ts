@@ -70,7 +70,7 @@ function npcPosts(i: number, day = today()): Post[] {
   for (let d = day; d > day - 14 && out.length < 9; d--) {
     const r = dice(d * 57 + i * 1009);
     if (r() > 0.62) continue;
-    const kinds: PostKind[] = style === "star" || style === "group" ? ["practice", "clip", "cover", "fans", "show", "studio"] : ["studio", "clip", "cover", "fans", "show"];
+    const kinds: PostKind[] = style === "star" || style === "group" ? ["clip", "clip", "cover", "fans", "show", "studio"] : ["studio", "clip", "cover", "fans", "show"];
     const k = out.length === 3 ? "video" : kinds[Math.floor(r() * kinds.length)]!;
     const other = Math.floor(r() * LIST.length);
     const of = other === i ? (i + 1) % LIST.length : other;

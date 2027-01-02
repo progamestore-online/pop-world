@@ -3,20 +3,22 @@ import { blip } from "../audio/music.ts";
 import { type Card, cardOf } from "../game/card.ts";
 import { npcCard, NPCS } from "../game/others.ts";
 import { open, type Shelf } from "../game/save.ts";
-import { type Act, begin, claim, type Post, type Save, short, type Week } from "../game/state.ts";
+import { type Act, begin, type Post, type Save, settle } from "../game/state.ts";
 import { type Around, leave, like, nobody, pull, push, rowsOf, setAround as setRows, talk } from "../net/world.ts";
 
 /** The first version's save stays where it was, untouched. */
 const [PLACE, BEFORE] = ["pop-world.v2", "pop-world.v1"];
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const load = () => open(read(PLACE), read(BEFORE), () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
+const load = () => caught(open(read(PLACE), read(BEFORE), () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("")));
+/** Songs move on with the real days, also for artists who are not on stage. */
+const caught = (x: Shelf): Shelf => { for (const s of x.list) settle(s); return x; };
 export type View =
-  | { k: "tabs" | "name" | "dress" | "song" | "moves" | "record" | "release" | "practice" | "help" | "world" | "tour" | "race" | "settings" }
-  | { k: "show"; region?: number } | { k: "post"; what?: "clip" | "cover" | "fans"; of?: string; song?: string } | { k: "visit"; gid: string; post?: number };
+  | { k: "tabs" | "name" | "dress" | "song" | "moves" | "record" | "release" | "help" | "world" | "settings" }
+  | { k: "show"; region?: number } | { k: "post"; what?: "clip" | "cover" | "fans" | "video"; of?: string; song?: string } | { k: "visit"; gid: string; post?: number };
 export type Tab = "home" | "feed" | "find" | "charts" | "me";
 type Game = {
   shelf: Shelf; s: Save; a: Act; change: <T>(f: (s: Save) => T) => T; view: View; go: (v: View) => void; back: () => void; tab: Tab; setTab: (t: Tab) => void;
-  cards: Card[]; card: (gid: string) => Card | undefined; around: Around; refresh: () => void; toast: string[]; tell: (t: string) => void; week?: Week; setWeek: (w?: Week) => void;
+  cards: Card[]; card: (gid: string) => Card | undefined; around: Around; refresh: () => void; toast: string[]; tell: (t: string) => void;
   enter: (gid: string) => void; create: (a: Act) => void; remove: (gid: string) => void; drop: (gid: string) => void; clear: () => Promise<void>;
   follow: (gid: string) => void; heart: (gid: string, p: Post) => void; comment: (gid: string, p: Post, c: number) => void;
 };
@@ -28,7 +30,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [trail, setTrail] = useState<View[]>([{ k: "tabs" }]);
   const [tab, setTabNow] = useState<Tab>("home");
   const [around, setAround] = useState<Around>(nobody);
-  const [week, setWeek] = useState<Week | undefined>();
   const [toast, setToast] = useState<string[]>([]);
   const live = useRef(shelf);
   const later = useRef(0);
@@ -52,11 +53,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const change = useCallback(<T,>(f: (s: Save) => T): T => {
     const n = structuredClone(live.current);
     const s = n.list.find((x) => x.act.gid === n.now)!;
+    settle(s);
     const out = f(s);
-    for (const g of claim(s)) { tell(`${g.text}: done! +${short(g.gift)} fans`); blip("good"); }
     keep(n);
     return out;
-  }, [tell, keep]);
+  }, [keep]);
   useEffect(() => {
     try { localStorage.setItem(PLACE, JSON.stringify(live.current)); } catch { /* Private windows may refuse. */ }
     void send().then(refresh);
@@ -66,7 +67,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", away);
     return () => { window.clearInterval(every); document.removeEventListener("visibilitychange", away); };
   }, [refresh, send]);
-  const home = useCallback(() => { setTabNow("home"); setTrail([{ k: "tabs" }]); setWeek(undefined); window.scrollTo(0, 0); }, []);
+  const home = useCallback(() => { setTabNow("home"); setTrail([{ k: "tabs" }]); window.scrollTo(0, 0); }, []);
   const enter = useCallback((gid: string) => { keep({ ...live.current, now: gid }); home(); refresh(); }, [keep, home, refresh]);
   const create = useCallback((a: Act) => { keep({ ...live.current, now: a.gid, list: [...live.current.list, begin(a)] }); home(); }, [keep, home]);
   /** Take back an artist that has no name yet, so the world has never seen it. */
@@ -93,7 +94,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const cards = useMemo(() => {
     if (!s) return [];
     const mine = around.cards.find((c) => c.mine && c.gid.endsWith(`-${s.act.gid}`));
-    const me: Card = { ...cardOf(s.act), ...(mine ? { followers: mine.followers, likes: mine.likes, talks: mine.talks, at: mine.at } : {}) };
+    const me: Card = { ...cardOf(s.act), songs: s.act.songs, posts: s.act.posts, ...(mine ? { followers: mine.followers, likes: mine.likes, talks: mine.talks, at: mine.at } : {}) };
     const npcs = Array.from({ length: NPCS }, (_, i) => { const c = npcCard(`npc${i}`)!; return { ...c, ...(around.npcs[c.gid] ?? {}) }; });
     return [...(s.act.named ? [me] : []), ...around.cards.filter((c) => c !== mine).map((c) => ({ ...c, mine: false })), ...npcs].filter((c) => !s.hidden.includes(c.gid));
   }, [s, around]);
@@ -114,6 +115,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     void send().then(() => talk(live.current.key, live.current.now, gid, p.n, c, had)).then(refresh);
   }, [change, send, refresh]);
   const view = trail.at(-1)!;
-  const value = useMemo(() => ({ shelf, s, a: s?.act, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, week, setWeek, enter, create, remove, drop, clear, follow, heart, comment }), [shelf, s, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, week, enter, create, remove, drop, clear, follow, heart, comment]);
+  const value = useMemo(() => ({ shelf, s, a: s?.act, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, enter, create, remove, drop, clear, follow, heart, comment }), [shelf, s, change, view, go, back, tab, setTab, cards, card, around, refresh, toast, tell, enter, create, remove, drop, clear, follow, heart, comment]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
