@@ -22,8 +22,8 @@ export type Member = { id: number; name: string };
 export type Dance = { by: number; m: number[]; f: number[] };
 export type Song = { id: string; beat: BeatId; q: number; week: number; now: number; total: number; peak: number; place: number; who: number[][]; mix: boolean; video: number; dance?: Dance; take?: string; voice?: string; band?: string[] };
 /** `o` is the artist whose song a cover is of. `take` is how a finger moved the singer, `voice` how it bent the notes, and `band` how it led everyone or each one in a band. */
-export type Post = { n: number; k: PostKind; s: string; r: number; w: number; /** The day it was posted. */ t?: number; o?: string; b?: BeatId; take?: string; voice?: string; band?: string[] };
-export type PostKind = "video" | "show" | "practice" | "studio" | "hello" | "award" | "cover" | "fans" | "clip";
+export type Post = { n: number; k: PostKind; s: string; r: number; w: number; /** The day it was posted. */ t?: number; /** The country a show was in. */ c?: number; /** The tour it was part of, and where that went. */ tn?: number; g?: number[]; o?: string; b?: BeatId; take?: string; voice?: string; band?: string[] };
+export type PostKind = "video" | "show" | "practice" | "studio" | "hello" | "award" | "cover" | "fans" | "clip" | "tour" | "race";
 export type Draft = { id: string; beat: BeatId; who: number[][]; mix: boolean; q?: number; dance?: Dance; take?: string; voice?: string; band?: string[] };
 export type Act = {
   gid: string; name: string; style: Style; cast: Member[]; roles: Role[]; fits: Fit[]; pal: number; fans: number[]; songs: Song[]; posts: Post[]; draft?: Draft;
@@ -31,7 +31,13 @@ export type Act = {
   ready: number; out: number; show: number; drill: number; seq: number; dressed: boolean; named: boolean;
   /** The week of the last posts, and how many there were. */
   wall?: { w: number; n: number };
+  /** The tour they are on, and how many they have finished. */
+  tour?: Tour; tours?: number;
+  /** This week's chart race: who is in it, and the points from the show. Then how many they have won. */
+  race?: { w: number; gids: string[] }; cheer?: { w: number; n: number }; wins?: number;
 };
+/** A name from `TOURS`, the countries in order, how many are played, and the fans won on the way. */
+export type Tour = { n: number; c: number[]; at: number; fans: number };
 /** One profile is one artist: a singer, a group or a band. */
 export type Save = { week: number; act: Act; goals: string[]; awards: { w: number; gid: string; name: string; prize: string }[]; seen: string[]; follows: string[]; likes: string[]; said: Record<string, number[]>; hidden: string[]; roll: number };
 export const MOST_ARTISTS = 6;
@@ -205,25 +211,49 @@ export const VENUES: { name: string; where: Scene; need: number; fans: number; c
   { name: "Festival", where: "festival", need: 40000, fans: 7000, crowd: 1, line: "Sunset on the big stage." },
   { name: "Arena", where: "arena", need: 400000, fans: 40000, crowd: 1, line: "Thousands of little lights." },
 ];
-export function play(s: Save, venue: number, region: number, cheer: number): number {
+/** The biggest stage that is open to them. */
+export const venueFor = (a: Act) => VENUES.reduce((b, v, i) => (fansOf(a) >= v.need ? i : b), 0);
+/** Which country a show is in when only the part of the world was chosen. It moves on every week. */
+export const countryIn = (r: number, week: number) => { const c = COUNTRIES.map((x, i) => (x.r === r ? i : -1)).filter((i) => i >= 0); return c[week % c.length]!; };
+export function play(s: Save, venue: number, region: number, cheer: number, country = countryIn(region, s.week)): number {
   const a = s.act;
   const v = VENUES[venue]!;
   const best = Math.max(50, ...a.songs.slice(0, 3).map((x) => x.q));
   const k = (0.6 + best / 180) * (0.8 + cheer * 0.5) * (a.songs[0] && taste(s.week, region) === track(a.songs[0].id).mood ? 1.3 : 1);
-  const fans = Math.round(v.fans * k);
+  const t = a.tour && a.tour.c[a.tour.at] === country ? a.tour : undefined;
+  const fans = Math.round(v.fans * k * (t ? LIFT[t.at]! : 1));
   a.fans[region] = a.fans[region]! + fans;
   a.show = s.week;
-  post(a, { k: "show", s: a.songs[0]?.id ?? "", r: region, w: s.week });
+  a.cheer = { w: s.week, n: Math.round(100 + cheer * 100 + (t ? 200 : 0)) };
+  post(a, { k: "show", s: a.songs[0]?.id ?? "", r: region, w: s.week, c: country, ...(t ? { tn: t.n } : {}) });
+  if (t) {
+    t.at++;
+    t.fans += fans;
+    if (t.at >= t.c.length) { a.tours = (a.tours ?? 0) + 1; delete a.tour; post(a, { k: "tour", s: a.songs[0]?.id ?? "", r: region, w: s.week, tn: t.n, g: t.c }); }
+  }
   return fans;
 }
 
+// ---------- a world tour ----------
+/** One show a week, in four cities. Each night is bigger than the last. */
+export const TOURS = ["Hello World Tour", "Bright Lights Tour", "Big Heart Tour", "Dance All Night Tour", "Sunshine Tour", "Over the Moon Tour"];
+export const STOPS = 4;
+const LIFT = [1.1, 1.25, 1.4, 2];
+export function startTour(s: Save, n: number, c: number[]): boolean {
+  if (s.act.tour || !s.act.songs.length || c.length !== STOPS || new Set(c).size !== STOPS || !c.every((i) => COUNTRIES[i])) return false;
+  s.act.tour = { n: n % TOURS.length, c: [...c], at: 0, fans: 0 };
+  return true;
+}
+export const nextStop = (a: Act) => (a.tour ? COUNTRIES[a.tour.c[a.tour.at]!] : undefined);
+
 // ---------- the week ----------
-export type Week = { week: number; fans: number; songs: { title: string; from: number; to: number }[]; awards?: Prize[] };
+export type Week = { week: number; fans: number; songs: { title: string; from: number; to: number }[]; race?: { list: Runner[]; place: number; gift: number }; awards?: Prize[] };
 export type Prize = { prize: string; list: { name: string; mine: boolean; gid: string }[]; win: number };
 export function nextWeek(s: Save): Week {
   const a = s.act;
   const before = a.songs.filter((x) => x.place <= 60).map((x) => ({ x, from: x.place }));
   const had = fansOf(a);
+  const race = finish(s);
   for (const x of a.songs) if (x.now > 0) {
     // Good songs stay around for longer
     x.now = Math.round(x.now * (0.58 + x.q * 0.0028));
@@ -234,7 +264,63 @@ export function nextWeek(s: Save): Week {
   }
   s.week++;
   rank(s);
-  return { week: s.week, fans: fansOf(a) - had, songs: before.map(({ x, from }) => ({ title: titleOf(x), from, to: x.place })), awards: s.week % 12 === 0 && a.songs.length ? prizes(s) : undefined };
+  a.race = { w: s.week, gids: line(s) };
+  return { week: s.week, fans: fansOf(a) - had, songs: before.map(({ x, from }) => ({ title: titleOf(x), from, to: x.place })), ...(race ? { race } : {}), awards: s.week % 12 === 0 && a.songs.length ? prizes(s) : undefined };
+}
+
+// ---------- the weekly chart race ----------
+/** An artist in the race, with the points they have so far. */
+export type Runner = { gid: string; name: string; n: number; mine: boolean };
+const RIVALS = 4;
+const mark = (gid: string) => [...gid].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1_000_003, 7);
+/** Who lines up this week: up to two artists from other players, someone they follow, and the game's own. */
+function line(s: Save): string[] {
+  const r = dice(s.week * 613 + (s.roll % 100_000));
+  const mix = (g: string[]) => g.map((x) => ({ x, k: r() })).sort((p, q) => p.k - q.k).map((p) => p.x);
+  const real = mix([...new Set(around.filter((x) => !x.mine && x.gid !== s.act.gid).map((x) => x.gid))]).slice(0, 2);
+  const npc = npcSongs().map((x) => x.gid);
+  const all = [...new Set([...real, ...mix(npc.filter((g) => s.follows.includes(g))).slice(0, 1), ...mix(npc)])].filter((g) => !s.hidden.includes(g));
+  return mix(all.slice(0, RIVALS));
+}
+/** What counts this week. Everything they do already moves them along. */
+export const racePoints = (s: Save) => {
+  const a = s.act;
+  const out = a.songs.find((x) => x.week === s.week);
+  const posts = POSTS_A_WEEK - postsLeft(s);
+  const best = Math.min(99, ...a.songs.map((x) => x.place));
+  return [
+    { id: "song", name: "Release a song", n: out ? 100 + out.q * 2 : 0, done: a.out >= s.week },
+    { id: "show", name: a.tour ? "Play a tour show" : "Play a show", n: a.cheer?.w === s.week ? a.cheer.n : a.show >= s.week ? 150 : 0, done: a.show >= s.week },
+    { id: "post", name: `Post ${POSTS_A_WEEK} times`, n: posts * 50, done: posts >= POSTS_A_WEEK },
+    { id: "practice", name: "Practice", n: a.drill >= s.week ? 50 : 0, done: a.drill >= s.week },
+    { id: "chart", name: "A song in the top 60", n: best <= 60 ? (61 - best) * 3 : 0, done: best <= 60 },
+  ] as const;
+};
+/** Everyone in the race, first place first. The others keep moving while this artist does, and finish with the week. */
+export function race(s: Save, over = false): Runner[] {
+  const a = s.act;
+  const parts = racePoints(s);
+  const acts = (a.out >= s.week ? 1 : 0) + (a.show >= s.week ? 1 : 0) + (a.drill >= s.week ? 1 : 0) + POSTS_A_WEEK - postsLeft(s);
+  const far = over ? 1 : 0.25 + (acts / 6) * 0.75;
+  const known = new Map([...npcSongs(), ...around].map((x) => [x.gid, x.act]));
+  const spare = npcSongs().map((x) => x.gid).filter((g) => !s.hidden.includes(g));
+  const set = a.race?.w === s.week ? a.race.gids : [];
+  // Someone who has left the world makes room for another
+  const gids = [...new Set([...set.filter((g) => known.has(g) && !s.hidden.includes(g)), ...Array.from({ length: 12 }, (_, i) => spare[(s.week * 7 + i * 11) % spare.length]!)])].slice(0, RIVALS);
+  const list = gids.map((gid, i): Runner => ({ gid, name: known.get(gid)!, n: Math.round(far * ([560, 470, 380, 290][i]! + dice(mark(gid) + s.week * 977)() * 110 + Math.min(10, a.wins ?? 0) * 10)), mine: false }));
+  return [...list, { gid: a.gid, name: a.name, n: parts.reduce((x, p) => x + p.n, 0), mine: true }].sort((x, y) => y.n - x.n || (x.mine ? -1 : 1));
+}
+function finish(s: Save) {
+  const a = s.act;
+  if (!a.songs.length) return undefined;
+  const list = race(s, true);
+  const place = list.findIndex((x) => x.mine) + 1;
+  const all = fansOf(a);
+  const gift = place > 3 ? 0 : Math.round([300, 150, 80][place - 1]! + (all * [0.05, 0.025, 0.012][place - 1]!) / (1 + all / 2e6));
+  const home = homeOf(a);
+  a.fans[home] = a.fans[home]! + gift;
+  if (place === 1) { a.wins = (a.wins ?? 0) + 1; post(a, { k: "race", s: a.songs[0]!.id, r: home, w: s.week }); }
+  return { list, place, gift };
 }
 function prizes(s: Save): Prize[] {
   const a = s.act;
@@ -264,6 +350,8 @@ export const GOALS: { id: string; text: string; gift: number; done: (s: Save) =>
   { id: "cover", text: "Post a cover of someone's song", gift: 300, done: (s) => s.act.posts.some((p) => p.k === "cover") },
   { id: "top40", text: "Get into the top 40", gift: 500, done: (s) => top(s) <= 40 },
   { id: "k10", text: "Reach 10,000 fans", gift: 500, done: (s) => fansOf(s.act) >= 10_000 },
+  { id: "race", text: "Win a weekly chart race", gift: 500, done: (s) => (s.act.wins ?? 0) > 0 },
+  { id: "tour", text: "Finish a world tour", gift: 2000, done: (s) => (s.act.tours ?? 0) > 0 },
   { id: "top20", text: "Get into the top 20", gift: 1000, done: (s) => top(s) <= 20 },
   { id: "k100", text: "Reach 100,000 fans", gift: 4000, done: (s) => fansOf(s.act) >= 100_000 },
   { id: "all8", text: "Have 5,000 fans in every region", gift: 4000, done: (s) => s.act.fans.every((f) => f >= 5000) },
@@ -283,10 +371,12 @@ export function claim(s: Save): (typeof GOALS)[number][] {
 export type Step = "name" | "dress" | "follow" | "song" | "moves" | "record" | "release" | "show" | "week";
 /** Groups and bands work with a choreographer. A solo artist is mostly about the song. */
 export const needsMoves = (a: Act) => !solo(a);
-export function nextStep(s: Save): Step {
+/** On tour the show comes first, and a new song can wait until they are home. */
+export function nextStep(s: Save, tour = !!s.act.tour): Step {
   const a = s.act;
   if (!a.named) return "name";
   if (!a.dressed) return "dress";
+  if (tour) return a.show < s.week ? "show" : "week";
   if (!a.songs.length && !a.draft && s.follows.length < 3) return "follow";
   if (a.draft) return needsMoves(a) && !a.draft.dance ? "moves" : a.draft.q === undefined ? "record" : "release";
   if (a.out < s.week) return "song";

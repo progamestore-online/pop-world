@@ -8,7 +8,7 @@ import { bent, LAG, led, moveAt, moved, packMoves, packVoice, rateFor, voiceAt, 
 import { rude } from "../web/src/game/safe.ts";
 import { COMMENTS, TOPICS } from "../web/src/game/card.ts";
 import { talent } from "../web/src/game/people.ts";
-import { begin, bestParts, candidate, canRelease, chart, claim, countryOf, demos, fansOf, homeOf, nextStep, nextWeek, part, play, postsLeft, rank, record, release, rolesFor, type Save, share, sign, type Style, VENUES, VIDEOS } from "../web/src/game/state.ts";
+import { begin, bestParts, candidate, canRelease, chart, claim, countryOf, demos, fansOf, homeOf, nextStep, nextWeek, part, play, postsLeft, race, rank, record, release, rolesFor, type Save, share, sign, startTour, STOPS, TOURS, type Style, VENUES, VIDEOS } from "../web/src/game/state.ts";
 function start(style: Style, n: number, seed = 5): Save {
   const ids: number[] = [];
   for (let i = 0; ids.length < n; i++) { const t = candidate(seed, style, ids, i); if (t.sing >= 3 || i > 6) ids.push(t.id); }
@@ -209,4 +209,73 @@ test("a whole band follows a finger, and one of them can have a path on top", ()
   expect(led({ band: withPath(undefined, 1, own) }, 3, 5).map((q) => !!q)).toEqual([false, true, false]);
   expect(led({ take: own }, 4, 5)).toHaveLength(1);
   expect(led({}, 4, 5)).toEqual([]);
+});
+
+test("a world tour is four cities, one a week, and each night is bigger", () => {
+  const s = start("group", 4);
+  const go = [...new Set(COUNTRIES.map((c) => c.r))].slice(2, 6).map((r) => COUNTRIES.findIndex((c) => c.r === r));
+  expect(startTour(s, 1, go)).toBe(false);
+  weeks(s, 1);
+  expect(startTour(s, 1, go.slice(1))).toBe(false);
+  expect(startTour(s, 1, [go[0]!, go[0]!, go[1]!, go[2]!])).toBe(false);
+  expect(startTour(s, 1, [...go.slice(1), 9999])).toBe(false);
+  expect(startTour(s, 1, go)).toBe(true);
+  expect(startTour(s, 2, go)).toBe(false);
+  const won: number[] = [];
+  for (let i = 0; i < STOPS; i++) {
+    expect(s.act.tour!.at).toBe(i);
+    // Everyone else can see where they go next
+    const k = cleanCard(JSON.parse(JSON.stringify(cardOf(s.act))))!;
+    expect(k.tour).toEqual({ n: 1, c: go, at: i });
+    won.push(play(s, 1, COUNTRIES[go[i]!]!.r, 0.5, go[i]!));
+    expect(s.act.posts.find((p) => p.k === "show")).toMatchObject({ c: go[i], tn: 1 });
+    nextWeek(s);
+  }
+  expect(won[3]!).toBeGreaterThan(won[0]! * 1.3);
+  expect(s.act.tour).toBeUndefined();
+  expect(s.act.tours).toBe(1);
+  expect(s.act.posts[0]).toMatchObject({ k: "tour", tn: 1, g: go });
+  expect(claim(s).map((g) => g.id)).toContain("tour");
+  expect(cleanCard(JSON.parse(JSON.stringify(cardOf(s.act))))!.posts).toEqual(cardOf(s.act).posts);
+  const odd = cleanCard({ ...cardOf(s.act), tour: { n: 99, c: [1, "<b>", 3, 999], at: 50 } })!;
+  expect(odd.tour!.n).toBeLessThan(TOURS.length);
+  expect(odd.tour!.c.every((i) => COUNTRIES[i])).toBe(true);
+  expect(JSON.stringify(odd)).not.toContain("<b>");
+  expect(cleanCard({ ...cardOf(s.act), tour: { c: [1] } })!.tour).toBeUndefined();
+});
+
+test("the weekly chart race: everything counts, and a busy week can win", () => {
+  const s = start("group", 4);
+  expect(race(s)).toHaveLength(5);
+  weeks(s, 1);
+  // An old save has no race yet, and gets the same rivals each time it is opened
+  const old = JSON.parse(JSON.stringify(s)) as Save;
+  delete old.act.race; delete old.act.wins; delete old.act.cheer;
+  expect(race(old).map((x) => x.gid)).toEqual(race(old).map((x) => x.gid));
+  expect(race(old)).toHaveLength(5);
+  nextWeek(old);
+  expect(old.act.race!.gids).toHaveLength(4);
+  // Nobody falls back during the week, and the end is never behind what was shown
+  const gids = race(s).map((x) => x.gid).sort();
+  const before = race(s).find((x) => x.mine)!.n;
+  play(s, 1, 0, 1);
+  const now = race(s);
+  expect(now.map((x) => x.gid).sort()).toEqual(gids);
+  expect(now.find((x) => x.mine)!.n).toBeGreaterThan(before);
+  const end = race(s, true);
+  for (const x of now) expect(end.find((y) => y.gid === x.gid)!.n).toBeGreaterThanOrEqual(x.n);
+  // An idle week comes last, and nothing is taken away
+  const idle = start("group", 4); weeks(idle, 1); nextWeek(idle);
+  const f = fansOf(idle.act);
+  const w = nextWeek(idle);
+  expect(w.race!.place).toBeGreaterThan(3);
+  expect(w.race!.gift).toBe(0);
+  expect(fansOf(idle.act)).toBeGreaterThanOrEqual(f * 0.9);
+  // Busy weeks: some are won, not all
+  const busy = start("group", 4);
+  weeks(busy, 20);
+  expect(busy.act.wins ?? 0).toBeGreaterThan(0);
+  expect(busy.act.wins!).toBeLessThan(20);
+  expect(busy.goals).toContain("race");
+  expect(cleanCard(JSON.parse(JSON.stringify(cardOf(busy.act))))!.posts).toEqual(cardOf(busy.act).posts);
 });

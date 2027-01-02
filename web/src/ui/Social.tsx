@@ -7,7 +7,7 @@ import { COUNTRIES, placeOf, REGIONS } from "../game/atlas.ts";
 import { type Card, type CardSong, COMMENTS, TOPICS } from "../game/card.ts";
 import { npcCard, NPCS, today } from "../game/others.ts";
 import { dice, talent } from "../game/people.ts";
-import { bestParts, countryOf, type Post, POSTS_A_WEEK, postsLeft, share, short, solo, type Style, STYLES, titleOf, VIDEOS } from "../game/state.ts";
+import { bestParts, countryOf, type Post, POSTS_A_WEEK, postsLeft, share, short, solo, type Style, STYLES, titleOf, TOURS, VIDEOS } from "../game/state.ts";
 import { report, type Said, talks } from "../net/world.ts";
 import { Btn, Face, Go, Icon, Page, Picture, Round } from "./bits.tsx";
 import { useGame } from "./game.tsx";
@@ -15,7 +15,7 @@ import { cityOf } from "./Live.tsx";
 import { list, type Taken, TakeRoom } from "./Make.tsx";
 import { Performance, type Tune } from "./Performance.tsx";
 
-const PLACE: Record<Post["k"], Scene> = { video: "rooftop", show: "festival", practice: "hall", studio: "booth", hello: "room", award: "tv", cover: "booth", fans: "busker", clip: "hall" };
+const PLACE: Record<Post["k"], Scene> = { video: "rooftop", show: "festival", practice: "hall", studio: "booth", hello: "room", award: "tv", cover: "booth", fans: "busker", clip: "hall", tour: "festival", race: "tv" };
 export const sceneOf = (c: Card, p: Post): Scene => (p.k === "video" ? VIDEOS[c.songs.find((x) => x.id === p.s)?.video ?? 1]!.where : p.k === "show" && c.fans < 20000 ? "club" : p.k === "clip" ? (["hall", "rooftop", "busker", "room"] as const)[p.n % 4]! : p.k === "cover" ? (["booth", "room"] as const)[p.n % 2]! : PLACE[p.k]);
 export const songName = (x: CardSong) => x.title ?? titleOf(x);
 /** Whose song a cover is of, and what it is called. */
@@ -29,7 +29,9 @@ export function caption(c: Card, p: Post, card: (g: string) => Card | undefined)
   const t = x ? songName(x) : p.s ? track(p.s).title : "";
   switch (p.k) {
     case "video": return `New song: ${t}`;
-    case "show": return `Live in ${cityOf(p.r, p.w + p.n)}`;
+    case "show": { const city = p.c === undefined ? cityOf(p.r, p.w + p.n) : COUNTRIES[p.c]!.city; return p.tn === undefined ? `Live in ${city}` : `${TOURS[p.tn]}: ${city}`; }
+    case "tour": return `We finished the ${TOURS[p.tn ?? 0]}!${p.g ? ` ${list(p.g.map((i) => COUNTRIES[i]!.city))}.` : ""}`.replace("We", c.cast.length > 1 ? "We" : "I");
+    case "race": return c.cast.length > 1 ? "We won this week's chart race!" : "I won this week's chart race!";
     case "practice": return "Practice day";
     case "studio": return "In the studio";
     case "hello": return "Hello, world!";
@@ -41,7 +43,7 @@ export function caption(c: Card, p: Post, card: (g: string) => Card | undefined)
 }
 export const when = (p: Post) => { const d = p.t ? today() - p.t : -1; return d < 0 ? `Week ${p.w}` : d === 0 ? "Today" : d === 1 ? "Yesterday" : `${d} days ago`; };
 /** Hearts from fans in the game grow with the artist. Hearts from other players' artists are counted apart. */
-const fanHearts = (c: Card, p: Post) => Math.round((c.fans ** 0.86 * (0.05 + dice(p.n * 37 + c.name.length)() * 0.08)) * (p.k === "video" || p.k === "award" ? 1.6 : 1));
+const fanHearts = (c: Card, p: Post) => Math.round((c.fans ** 0.86 * (0.05 + dice(p.n * 37 + c.name.length)() * 0.08)) * (p.k === "video" || p.k === "award" || p.k === "race" ? 1.6 : 1));
 /** What a post sounds like, if it does. */
 function tuneOf(c: Card, p: Post): Tune | undefined {
   if (p.k === "fans" || p.k === "hello") return undefined;
@@ -85,7 +87,7 @@ export function PostCard({ c, p, playing, onPlay, open }: Item & { playing: bool
     <article className="post" aria-label={`${c.name}: ${caption(c, p, card)}`}>
       <div className="by"><button type="button" className="whom" onClick={() => go({ k: "visit", gid: c.gid })}><Face id={c.cast[0]!.id} fit={c.fits[0]} pal={c.pal} size={42} /><span><b>{c.name}</b><small>{when(p)}</small></span></button>{!s.follows.includes(c.gid) && <FollowBtn c={c} small />}</div>
       <div className="frame">
-        {playing && tune ? <Performance a={c} song={tune} where={sceneOf(c, p)} what={p.k === "video" ? "show" : "hook"} crowd={p.k === "show" ? 0.9 : 0} heat={0.8} onEnd={onPlay} /> : <Shot c={c} p={p} />}
+        {playing && tune ? <Performance a={c} song={tune} where={sceneOf(c, p)} what={p.k === "video" ? "show" : "hook"} crowd={p.k === "show" || p.k === "tour" ? 0.9 : 0} heat={0.8} onEnd={onPlay} /> : <Shot c={c} p={p} />}
         {tune && <button type="button" className={`hit ${playing ? "on" : ""}`} aria-label={playing ? "Stop" : `Play ${caption(c, p, card)}`} onClick={() => { hush(); stop(); onPlay(); }}><Icon n={playing ? "stop" : "play"} /></button>}
       </div>
       <div className="acts2">
@@ -102,7 +104,7 @@ export function PostCard({ c, p, playing, onPlay, open }: Item & { playing: bool
 function guests(c: Card, p: Post): { gid: string; c: number }[] {
   const r = dice(p.n * 53 + c.name.length * 977 + Math.round(c.cast[0]!.id % 9973));
   const n = c.fans < 200 ? 0 : 1 + Math.floor(r() * 3);
-  const fit = p.k === "cover" ? "Covers" : p.k === "show" || p.k === "fans" ? "Shows" : p.k === "practice" || p.k === "clip" ? "Moves" : p.k === "video" ? "Song" : "Kind";
+  const fit = p.k === "cover" ? "Covers" : p.k === "show" || p.k === "fans" || p.k === "tour" ? "Shows" : p.k === "practice" || p.k === "clip" ? "Moves" : p.k === "video" ? "Song" : "Kind";
   const t = TOPICS.find((x) => x.name === fit)!;
   const out: { gid: string; c: number }[] = [];
   for (let i = 0; i < n; i++) { const gid = `npc${Math.floor(r() * NPCS)}`; if (gid !== c.gid && !out.some((x) => x.gid === gid)) out.push({ gid, c: t.from + Math.floor(r() * (t.to - t.from)) }); }
@@ -198,6 +200,7 @@ export function Profile({ gid, post }: { gid: string; post?: number }) {
       </div>
       <h1>{c.name}</h1>
       <p className="soft">{STYLES[c.style].name}. From {list(homes.slice(0, 3))}{homes.length > 3 ? " and more" : ""}.{c.followers > 0 ? ` ${c.followers} other ${c.followers === 1 ? "artist follows" : "artists follow"} ${c.mine ? "you" : "them"}.` : ""}</p>
+      {c.tour && <p className="goal"><Icon n="world" /><span className="grow"><b>{TOURS[c.tour.n]}</b>, next stop {COUNTRIES[c.tour.c[c.tour.at]!]!.city}</span></p>}
       {c.mine ? <div className="row"><Btn kind="go" onClick={() => go({ k: "post" })}>New post</Btn><Btn onClick={() => go({ k: "dress" })}>Outfits</Btn><Round n="office" label="Settings" onClick={() => go({ k: "settings" })} /></div> : <FollowBtn c={c} />}
       <div className="chips">{([["posts", "Posts"], ["songs", "Songs"], ["who", c.cast.length > 1 ? "Who's who" : "The singer"]] as const).map(([k, n]) => <button type="button" key={k} className={`chip ${see === k ? "on" : ""}`} aria-pressed={see === k} onClick={() => setSee(k)}>{n}</button>)}</div>
       {see === "posts" && <>

@@ -12,7 +12,21 @@ const LAND: number[][] = [
 ];
 const inside = (x: number, y: number, p: number[]) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const [ax, ay, bx, by] = [p[i]!, p[i + 1]!, p[j]!, p[j + 1]!]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) c = !c; } return c; };
 let dots: [number, number][] | undefined;
+let kept: { key: string; c: HTMLCanvasElement } | undefined;
+/** Drawn once for each size, because there are about two thousand dots. */
 export function worldMap(x: C2, w: number, h: number, sea: string, land: string) {
+  const key = `${Math.round(w)} ${Math.round(h)} ${sea}${land}`;
+  if (kept?.key !== key) {
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * 2); c.height = Math.round(h * 2);
+    const y = c.getContext("2d")!;
+    y.scale(2, 2);
+    dotted(y, w, h, sea, land);
+    kept = { key, c };
+  }
+  x.drawImage(kept.c, 0, 0, w, h);
+}
+function dotted(x: C2, w: number, h: number, sea: string, land: string) {
   dots ??= Array.from({ length: 44 }, (_, r) => Array.from({ length: 96 }, (_, c): [number, number] => [(c + (r % 2 ? 0.75 : 0.25)) / 96, (r + 0.5) / 44])).flat().filter(([u, v]) => LAND.some((p) => inside(u * 350 - 170, 77 - v * 134, p)));
   x.fillStyle = sea; x.fillRect(0, 0, w, h);
   x.fillStyle = land;
@@ -30,3 +44,30 @@ export function poster(x: C2, w: number, h: number, t: number, cs: readonly stri
 }
 export const POSTER = ["#ffc53d", "#ffd15f", "#f2543d", "#1d2750"] as const;
 export const SEA = ["#cdeee6", "#0f8f85"] as const;
+/** The way from one stop to the next, and a little plane on the part they are flying now. */
+export function route(x: C2, w: number, h: number, stops: [number, number][], at: number, t = 0) {
+  const bend = ([ax, ay]: [number, number], [bx, by]: [number, number]): [number, number] => [((ax + bx) / 2) * w, ((ay + by) / 2 - 0.16) * h];
+  x.save();
+  x.lineCap = "round"; x.lineWidth = Math.max(2.5, w / 170);
+  for (let i = 1; i < stops.length; i++) {
+    const [a, b] = [stops[i - 1]!, stops[i]!];
+    x.strokeStyle = i < at ? "#1d2750" : "#f2543d";
+    x.setLineDash(i < at ? [] : [x.lineWidth * 0.1, x.lineWidth * 2.2]);
+    x.beginPath(); x.moveTo(a[0] * w, a[1] * h); x.quadraticCurveTo(...bend(a, b), b[0] * w, b[1] * h); x.stroke();
+  }
+  const [a, b] = [stops[at - 1], stops[at]];
+  if (a && b) {
+    const u = 0.18 + (((t * 0.16) % 1) * 0.64);
+    const [cx, cy] = bend(a, b);
+    const px = (1 - u) ** 2 * a[0] * w + 2 * u * (1 - u) * cx + u * u * b[0] * w;
+    const py = (1 - u) ** 2 * a[1] * h + 2 * u * (1 - u) * cy + u * u * b[1] * h;
+    const turn = Math.atan2((1 - u) * (cy - a[1] * h) + u * (b[1] * h - cy), (1 - u) * (cx - a[0] * w) + u * (b[0] * w - cx));
+    const k = w / 24;
+    x.translate(px, py); x.rotate(turn); x.scale(k, k);
+    x.setLineDash([]); x.lineJoin = "round"; x.lineWidth = 0.16; x.strokeStyle = "#1d2750"; x.fillStyle = "#fffaf0";
+    x.beginPath();
+    for (const [i, [dx, dy]] of ([[0.8, 0], [0.5, 0.13], [0.15, 0.14], [-0.25, 0.66], [-0.45, 0.66], [-0.2, 0.13], [-0.6, 0.1], [-0.8, 0.34], [-0.92, 0.34], [-0.8, 0], [-0.92, -0.34], [-0.8, -0.34], [-0.6, -0.1], [-0.2, -0.13], [-0.45, -0.66], [-0.25, -0.66], [0.15, -0.14], [0.5, -0.13]] as const).entries()) if (i) x.lineTo(dx, dy); else x.moveTo(dx, dy);
+    x.closePath(); x.stroke(); x.fill();
+  }
+  x.restore();
+}

@@ -7,6 +7,8 @@ import { ShowPage, WeekCard } from "./Live.tsx";
 import { Moves, PickSong, Practice, ReleasePage, Studio } from "./Make.tsx";
 import { Compose, Feed, Find, Profile } from "./Social.tsx";
 import { Dress, NamePage, NewAct, Who } from "./Start.tsx";
+import { RacePage } from "./Race.tsx";
+import { TourPage } from "./Tour.tsx";
 import { Charts, Help, Home, Settings, World } from "./Tabs.tsx";
 
 const TABS: [Tab, string, string][] = [["home", "Home", "home"], ["feed", "Feed", "clips"], ["find", "Discover", "search"], ["charts", "Charts", "charts"], ["me", "Me", "acts"]];
@@ -43,6 +45,8 @@ export function App() {
       {view.k === "post" && <Compose what={view.what} of={view.of} song={view.song} />}
       {view.k === "visit" && <section className="page bare walls" aria-label="Artist"><Round n="back" label="Back" className="backer" onClick={back} /><Profile key={`${view.gid}:${view.post ?? ""}`} gid={view.gid} post={view.post} /></section>}
       {view.k === "world" && <World />}
+      {view.k === "race" && <RacePage />}
+      {view.k === "tour" && <TourPage />}
       {view.k === "settings" && <Settings another={() => { setMaking(true); enter(""); }} />}
       {view.k === "help" && <Help back={back} />}
       {week && <WeekCard key={week.week} w={week} done={() => setWeek(undefined)} />}

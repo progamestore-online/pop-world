@@ -11,7 +11,7 @@ const [PLACE, BEFORE] = ["pop-world.v2", "pop-world.v1"];
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const load = () => open(read(PLACE), read(BEFORE), () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
 export type View =
-  | { k: "tabs" | "name" | "dress" | "song" | "moves" | "record" | "release" | "practice" | "help" | "world" | "settings" }
+  | { k: "tabs" | "name" | "dress" | "song" | "moves" | "record" | "release" | "practice" | "help" | "world" | "tour" | "race" | "settings" }
   | { k: "show"; region?: number } | { k: "post"; what?: "clip" | "cover" | "fans"; of?: string; song?: string } | { k: "visit"; gid: string; post?: number };
 export type Tab = "home" | "feed" | "find" | "charts" | "me";
 type Game = {

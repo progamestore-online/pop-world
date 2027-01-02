@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { SEA, worldMap } from "../art/map.ts";
 import { track } from "../audio/music.ts";
 import { COUNTRIES, MOOD, placeOf, REGIONS, upper } from "../game/atlas.ts";
-import { chart, countryOf, fansOf, GOALS, homeOf, MOST_ARTISTS, nextStep, nextWeek, part, type Place, postsLeft, short, solo, type Step, STYLES, taste, titleOf } from "../game/state.ts";
+import { chart, countryOf, fansOf, GOALS, homeOf, MOST_ARTISTS, nextStep, nextStop, nextWeek, part, type Place, postsLeft, short, solo, type Step, STYLES, taste, titleOf } from "../game/state.ts";
 import { rowsOf } from "../net/world.ts";
 import { Btn, Face, Go, Icon, Page, Picture } from "./bits.tsx";
 import { Canvas } from "./Canvas.tsx";
 import { useGame } from "./game.tsx";
+import { RaceLine } from "./Race.tsx";
 import { list } from "./Make.tsx";
 
 const STEP: Record<Step, string> = { name: "Choose a name", dress: "Choose an outfit", follow: "Discover other artists", song: "Pick a new song", moves: "Make the dance", record: "Record the song", release: "Release the song", show: "Play a show", week: "Next week" };
@@ -15,7 +16,7 @@ export function Home() {
   const { s, a, change, go, setTab, setWeek } = useGame();
   const step = nextStep(s);
   const week = () => setWeek(change(nextWeek));
-  const run = () => (step === "week" ? week() : step === "follow" ? setTab("find") : go({ k: step }));
+  const run = () => (step === "week" ? week() : step === "follow" ? setTab("find") : go({ k: step === "show" && a.tour ? "tour" : step }));
   const goal = GOALS.find((g) => !s.goals.includes(g.id));
   const hit = a.songs[0];
   const left = postsLeft(s);
@@ -26,15 +27,17 @@ export function Home() {
         <div className="scroll">
           <h1>{a.name || (solo(a) ? "A new singer" : "A new band")}</h1>
           <p className="soft">{hit && hit.now > 0 && hit.place <= 60 ? `${titleOf(hit)} is number ${hit.place} in the world.` : step === "follow" ? "See who else is out there. Follow 3 artists you like." : `${STYLES[a.style].name}. ${short(fansOf(a))} fans.`}</p>
-          <Go onClick={run}>{STEP[step]}</Go>
-          {step === "show" && <Btn kind="small" onClick={week}>Skip to next week</Btn>}
+          <Go onClick={run}>{step === "show" && a.tour ? `Next stop: ${nextStop(a)!.city}` : STEP[step]}</Go>
+          {a.tour && a.out < s.week && <Btn kind="small" onClick={() => go({ k: nextStep(s, false) as "song" })}>{STEP[nextStep(s, false)]}</Btn>}
+          {step === "show" && !a.tour && <Btn kind="small" onClick={week}>Skip to next week</Btn>}
           {step === "follow" && <Btn kind="small" onClick={() => go({ k: "song" })}>Pick a song first</Btn>}
           <div className="tools">
             <Tool n="plus" name="Post" note={left ? `${left} left` : "Next week"} off={!a.named || !left} onClick={() => go({ k: "post" })} />
             <Tool n="drill" name="Practice" note={a.drill >= s.week ? "Next week" : a.ready ? `Level ${a.ready} of 3` : "Get better"} off={!a.named || a.drill >= s.week} onClick={() => go({ k: "practice" })} />
             <Tool n="dress" name="Outfits" note="Change" off={!a.named} onClick={() => go({ k: "dress" })} />
-            <Tool n="world" name="World" note="Your fans" off={!a.named} onClick={() => go({ k: "world" })} />
+            <Tool n="world" name="World" note={a.tour ? "On tour" : "Fans and tours"} off={!a.named} onClick={() => go({ k: "world" })} />
           </div>
+          <RaceLine />
           {goal && <p className="goal"><Icon n="flag" /><span className="grow">Next goal: {goal.text}</span><b>+{short(goal.gift)}</b></p>}
         </div>
       </div>
@@ -58,6 +61,7 @@ export function Charts() {
   return (
     <div className="home"><div className="scroll">
       <h1>{place ? `Trending in ${place}` : "World chart"}</h1>
+      <RaceLine />
       <div className="slide" role="group" aria-label="Where">{chip(at.r === undefined, "Global", () => setAt({}))}{REGIONS.map((x, i) => chip(at.r === i, x.name, () => setAt({ r: i })))}</div>
       {at.r !== undefined && <div className="slide" role="group" aria-label="Country">{chip(at.c === undefined, "All countries", () => setAt({ r: at.r! }))}{COUNTRIES.map((c, i) => (c.r === at.r ? chip(at.c === i, upper(c.name), () => setAt({ r: at.r!, c: i })) : null))}</div>}
       <div className="chips">{chip(by === "songs", "Songs", () => setBy("songs"))}{chip(by === "artists", "Artists", () => setBy("artists"))}</div>
@@ -74,7 +78,7 @@ export function World() {
   const [r, setR] = useState(() => { const i = REGIONS.findIndex((_, k) => taste(s.week, k) === mood); return i < 0 ? homeOf(a) : i; });
   const played = a.show >= s.week;
   return (
-    <Page title={REGIONS[r]!.name} back={() => go({ k: "tabs" })} foot={<Go disabled={played} onClick={() => go({ k: "show", region: r })}>{played ? "One show a week" : `Play in ${placeOf(r)}`}</Go>}>
+    <Page title={REGIONS[r]!.name} back={() => go({ k: "tabs" })} foot={a.tour ? <Go onClick={() => go({ k: "tour" })}>See your tour</Go> : <><Go disabled={played} onClick={() => go({ k: "show", region: r })}>{played ? "One show a week" : `Play in ${placeOf(r)}`}</Go><Btn disabled={!a.songs.length} onClick={() => go({ k: "tour" })}>{a.songs.length ? "Plan a world tour" : "Release a song to go on tour"}</Btn></>}>
       <div className="map"><Canvas label="Map of the world" mark="map" draw={(x, w, h) => worldMap(x, w, h, SEA[0], SEA[1])} />{REGIONS.map((x, i) => <button type="button" key={x.name} className={`at${i} ${i === r ? "on" : ""} ${mood && taste(s.week, i) === mood ? "hot" : ""}`} aria-label={`${x.name}, ${short(a.fans[i]!)} fans`} aria-pressed={i === r} onClick={() => setR(i)}>{short(a.fans[i]!)}</button>)}</div>
       <p>People here love {MOOD[taste(s.week, r)]} right now. That changes every two weeks.</p>
       <p className="soft">The numbers are your fans.{a.songs[0] ? ` Green places love ${titleOf(a.songs[0])} most.` : ""} Cities to play: {list(COUNTRIES.filter((c) => c.r === r).map((c) => c.city))}.</p>
@@ -113,7 +117,7 @@ export function Settings({ another }: { another: () => void }) {
 export function Help({ back }: { back: () => void }) {
   return (
     <Page title="How to play" back={back} foot={<Go onClick={back}>Got it</Go>}>
-      <ol className="how">{["Be a singer or a band, and choose a name.", "Discover other artists and follow them.", "Pick a song and a beat, then record it. Guide the moves or the voice with your finger.", "Release it, post on your wall and play shows to win fans.", "Press Next week, and do it all again!"].map((x, i) => <li key={x}><i>{i + 1}</i>{x}</li>)}</ol>
+      <ol className="how">{["Be a singer or a band, and choose a name.", "Discover other artists and follow them.", "Pick a song and a beat, then record it. Guide the moves or the voice with your finger.", "Release it, post on your wall, and play shows or a world tour to win fans.", "Everything you do counts in the weekly chart race. Press Next week to see who won, and go again!"].map((x, i) => <li key={x}><i>{i + 1}</i>{x}</li>)}</ol>
     </Page>
   );
 }
